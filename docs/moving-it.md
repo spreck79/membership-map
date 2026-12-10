@@ -30,6 +30,9 @@ The **Settings** tab tells the page where things are:
 | Map folder, Original files folder, History copies folder, Mailings folder | the Drive IDs of those folders |
 | List from | the name of the last list loaded |
 | Plane relay | the Web app URL of the plane relay (optional, see below) |
+| Website, How to join, Dues pay for, Events, Contact | optional: short text the public PDF report prints on its "Help your neighbors join" page. Leave a row out and the report uses a general sentence instead |
+| Savings, Big cost | optional: money in the bank now (e.g. $15,000), and one big upcoming cost as name, amount, year (e.g. Genesee Road entrance roof, $25,000, 2030). The Breakdown page and both PDFs use them to show whether savings can cover it |
+| Homes sold a year | optional: how many homes usually sell in a year. Without it, the "Homes sold a year" slider starts from the homes marked with a New Owner Year on the list |
 
 The page fills these in itself. Change them only when a step below says to.
 

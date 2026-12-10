@@ -21,7 +21,7 @@ function pValue(rows) {
 // Public PDF maps: each lot takes its street's share of members, so no single house shows whether it paid
 const SHADES = [['#f3e3b5', 'Under 25% are members'], ['#f2c45a', '25% to 49% are members'], ['#d99a00', '50% to 74% are members'], ['#8a5a00', '75% or more are members']];
 const shadeOf = share => SHADES[share >= .75 ? 3 : share >= .5 ? 2 : share >= .25 ? 1 : 0][0];
-const KNOBS = { r: 'Members who renew each year', n: 'New members a year (never paid before)', wb: 'Lapsed members won back each year', t: 'Homes sold a year', nj: 'New owners who join after a welcome letter', base: 'Usual yearly dues' };
+const KNOBS = { r: 'Members who renew each year', n: 'New members a year (never paid before)', wb: 'Lapsed members won back each year', t: 'Homes sold a year', nj: 'New owners who join after a welcome letter', base: 'Usual yearly dues', loss: 'Members who quit because dues went up' };
 
 function model(ctx, Y, opts = {}) {
   const { rows, D, years, akey, rowAddr, num } = ctx;
@@ -59,21 +59,23 @@ function model(ctx, Y, opts = {}) {
   M.r = S.mP.Total ? S.both.Total / S.mP.Total : 0.75;
   M.n = P ? S.nw.Total : Math.round(tot * 0.2);
   M.avg = tot ? S.dY.Total / tot : 80;
-  // homes that change hands a year: the list's own new owners for this year, or about 1 in 20 homes if fewer are marked
-  const marked = HH.filter(x => x.rs.some(r2 => String(r2['New Owner Year'] || '').trim() === String(Y))).length;
-  M.turnover = Math.max(marked, Math.round(S.hh.Total * 0.05));
+  // homes that change hands a year: the "Homes sold a year" row in Settings if the board set one, otherwise the list's own new owners for this year
+  const marked = HH.filter(x => x.rs.some(r2 => String(r2['New Owner Year'] || '').trim() === String(Y))).length, setT = parseInt(String((ctx.info || {})['Homes sold a year'] || '').replace(/[^0-9]/g, ''), 10);
+  M.turnover = Number.isFinite(setT) ? setT : marked;
+  M.turnoverFrom = Number.isFinite(setT) ? 'the Settings tab' : `the list: ${marked} ${marked === 1 ? 'home' : 'homes'} marked with a new owner in ${Y}`;
   const r = opts.r ?? M.r, n = opts.n ?? M.n, wb = opts.wb ?? 0, t = opts.t ?? M.turnover, nj = opts.nj ?? 0;
   M.useR = r; M.useN = n; M.useWb = wb; M.useT = t; M.useNj = nj;
   M.useBase = opts.base ?? (S.common || 80);
+  M.useLoss = M.useBase > (S.common || 80) ? (opts.loss ?? 0) : 0; // only when dues go up, in the first year
   const paidNow = HH.filter(x => x.y > 0).map(x => x.y);
   const avgAt = b => paidNow.length ? paidNow.reduce((a, v) => a + Math.max(v, b), 0) / paidNow.length : b;
   M.avgPlan = avgAt(M.useBase);
   // year by year: renewals + lapsed won back + new members + new owners who join; dues at the average payment
-  const run = (rr, nn, ww, tt, jj, av) => { const out = []; let m = tot, L = HH.filter(x => x.typ === 'lapsed').length;
-    for (let i = 1; i <= 5; i++) { const kept = rr * m, back = ww * L, add = nn + tt * jj; const m2 = Math.min(S.hh.Total, Math.round(kept + back + add)); L = Math.max(0, m - kept); m = m2; out.push({ y: +Y + i, m, d: m * av }); } return out; };
+  const run = (rr, nn, ww, tt, jj, av, lose = 0) => { const out = []; let m = tot, L = HH.filter(x => x.typ === 'lapsed').length;
+    for (let i = 1; i <= 5; i++) { const kept = rr * m * (i === 1 ? 1 - lose : 1), back = ww * L, add = nn + tt * jj; const m2 = Math.min(S.hh.Total, Math.round(kept + back + add)); L = Math.max(0, m - kept); m = m2; out.push({ y: +Y + i, m, d: m * av }); } return out; };
   M.base0 = run(M.r, M.n, 0, 0, 0, M.avg);
-  M.proj = run(r, n, wb, t, nj, M.avgPlan);
-  M.planDiffers = ['r', 'n', 'wb', 'nj', 'base'].some(k => opts[k] != null && Math.abs(opts[k] - ({ r: M.r, n: M.n, wb: 0, nj: 0, base: S.common || 80 })[k]) > 1e-9);
+  M.proj = run(r, n, wb, t, nj, M.avgPlan, M.useLoss);
+  M.planDiffers = ['r', 'n', 'wb', 'nj', 'base', 'loss'].some(k => opts[k] != null && Math.abs(opts[k] - ({ r: M.r, n: M.n, wb: 0, nj: 0, base: S.common || 80, loss: 0 })[k]) > 1e-9);
   // where it levels off (wins back a share of each year's lapsed members too)
   const keep = r + wb * (1 - r); M.steady = keep < 1 ? Math.min(S.hh.Total, Math.round((n + t * nj) / (1 - keep))) : S.hh.Total;
   M.steady0 = M.r < 1 ? Math.min(S.hh.Total, Math.round(M.n / (1 - M.r))) : S.hh.Total;
@@ -158,6 +160,7 @@ function model(ctx, Y, opts = {}) {
     M.otherInc = last.inc - last.dues; // income that is not dues (donations, interest, ...)
     M.breakEven = M.avgPlan ? Math.ceil(Math.max(0, M.spend - M.otherInc) / M.avgPlan) : 0;
     M.topCosts = Object.entries(last.items).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    M.save = savingsPlan(M, ctx.info || {}, Y);
   }
 
   // Growth plan: the moves that add the most members, each with its Mailings group
@@ -195,6 +198,22 @@ function model(ctx, Y, opts = {}) {
 
 // ---------- on-screen tab ----------
 // Same story, same order as the PDF: summary, members, over the years, money, growth, plan, projection, dues, joining, owners, streets, cleanup.
+// Savings year by year at today's pace and if half the homes joined, with one big cost.
+// From the Settings tab: "Savings" (money in the bank now) and "Big cost" (e.g. "Genesee Road entrance roof, $25,000, 2030").
+function savingsPlan(M, I, Y) {
+  const nmb = v => +String(v || '').replace(/[^0-9.]/g, '') || 0, sav0 = nmb(I['Savings']), H = M.S.hh.Total;
+  const bc = String(I['Big cost'] || ''), bcAmt = Math.max(0, ...(bc.replace(/\b20\d\d\b/g, '').match(/\d[\d,]*(\.\d+)?/g) || []).map(nmb)),
+    bcYear = +((bc.match(/\b20\d\d\b/g) || []).pop() || 0), bcName = bc.split(',')[0].replace(/\$.*/, '').trim() || 'A big repair';
+  const big = bcAmt && bcYear > +Y ? { amt: bcAmt, y: bcYear, name: bcName } : null;
+  const yrs = Math.min(8, Math.max(5, big ? big.y - Y : 0)), half2 = Math.ceil(H / 2), spend = M.spend, other = M.otherInc || 0;
+  const left = d => d + other - spend; let a = sav0, b = sav0, c = sav0; const rows = [];
+  for (let i = 1; i <= yrs; i++) { const yy = +Y + i, k = Math.min(i, M.base0.length) - 1, p = M.base0[k], q = M.proj[k], hit = !!big && big.y === yy;
+    a += left(p.d) - (hit ? big.amt : 0); b += left(half2 * M.avg) - (hit ? big.amt : 0); c += left(q.d) - (hit ? big.amt : 0); rows.push({ y: yy, m: p.m, a, b, c, pm: q.m, hit }); }
+  const nowLeft = left(M.S.dY.Total), atBig = big ? rows.find(r => r.y === big.y) : null;
+  const needPerYr = big ? Math.max(0, (big.amt - sav0) / (big.y - +Y)) : 0, moreM = big ? Math.max(0, Math.ceil((needPerYr - nowLeft) / (M.avg || 1))) : 0;
+  return { sav0, big, rows, nowLeft, atBig, moreM, half2, spend, other };
+}
+
 function bars(rows, o = {}) {
   const mx = o.max || Math.max(1, ...rows.map(r => r.v));
   return `<div class="bars">${rows.map(r => `<div class="bar-row${r.hi ? ' hi' : ''}"><span class="bl">${esc(r.l)}</span><span class="bt"><span style="width:${Math.max(r.v ? 1.5 : 0, 100 * r.v / mx)}%"></span></span><span class="bv">${esc(r.t ?? r.v)}</span></div>`).join('')}</div>`;
@@ -282,7 +301,15 @@ function render(el, ctx, st) {
     <p class="lead">${esc(M.spendYear)} spending was ${money(M.spend)}${M.otherInc ? `, with ${money(M.otherInc)} of other income` : ''}. At ${money(M.avgPlan)} average dues that takes <b>${M.breakEven} paying members</b>; there are ${tot}.</p>
     <div class="cols2 money"><div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Income</th><th class="n">of which dues</th><th class="n">Spending</th><th class="n">Left over</th></tr></thead><tbody>
     ${M.budget.map(b => `<tr><td>${esc(b.y)}</td><td class="n">${money(b.inc)}</td><td class="n">${money(b.dues)}</td><td class="n">${money(b.exp)}</td><td class="n">${money(b.inc - b.exp)}</td></tr>`).join('')}</tbody></table></div>
-    <div>${M.topCosts.length ? `<h4>Biggest costs in ${esc(M.spendYear)}</h4>${bars(M.topCosts.map(([l, v]) => ({ l, v, t: money(v) })))}` : ''}</div></div>`) : ''}
+    <div>${M.topCosts.length ? `<h4>Biggest costs in ${esc(M.spendYear)}</h4>${bars(M.topCosts.map(([l, v]) => ({ l, v, t: money(v) })))}` : ''}</div></div>
+    ${(() => { const V = M.save, f = v => v < 0 ? `${money(-v)} short` : money(v), mx = Math.max(1, V.sav0, ...V.rows.flatMap(r => [r.a, r.b]));
+      return `<h4>Can dues keep up?</h4>
+      <p class="lead">${V.nowLeft >= 0 ? `Dues cover yearly costs, with ${money(V.nowLeft)} left over.` : `Dues are ${money(-V.nowLeft)} short of yearly costs.`}
+      ${V.big ? ` ${esc(V.big.name)}: about ${money(V.big.amt)} in ${V.big.y}. ${V.atBig.a >= 0 ? "At today's pace, savings would cover it." : `At today's pace, savings would be <b>${money(-V.atBig.a)} short</b>${V.moreM ? `; about ${V.moreM} more members would close the gap` : ''}.`}` : ''}</p>
+      <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Members at today's pace</th><th class="n">Savings at today's pace</th><th class="n">Savings if half the homes (${V.half2}) joined</th>${M.planDiffers ? '<th class="n">Savings with your plan</th>' : ''}</tr></thead><tbody>
+      <tr><td>${esc(Y)} <span class="small">now</span></td><td class="n">${tot}</td><td class="n">${V.sav0 ? money(V.sav0) : 'not given'}</td><td class="n"></td>${M.planDiffers ? '<td class="n"></td>' : ''}</tr>
+      ${V.rows.map(r => `<tr><td>${r.y}${r.hit ? ' <b class="small">big cost</b>' : ''}</td><td class="n">${r.m}</td><td class="n"${r.a < 0 ? ' style="color:#cf5540"' : ''}>${f(r.a)}</td><td class="n"${r.b < 0 ? ' style="color:#cf5540"' : ''}>${f(r.b)}</td>${M.planDiffers ? `<td class="n"${r.c < 0 ? ' style="color:#cf5540"' : ''}><b>${f(r.c)}</b></td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <p class="small">${V.sav0 ? '' : 'Add a "Savings" row to the Settings tab of the Sheet (money in the bank now). '}${V.big ? '' : 'Add a "Big cost" row to Settings to plan for one, for example: Genesee Road entrance roof, $25,000, 2030. '}Yearly costs are kept at the ${esc(M.spendYear)} level. ${M.planDiffers ? '' : 'Move the sliders under "Play with the numbers" (dues too) to add a "with your plan" column. '}A guide, not a forecast.</p>`; })()}`) : ''}
 
   ${M.events.length ? sec('events', 'Mailings and events', `${plural(M.events.length, 'letter or event', 'letters and events')} on record`, `
     <div class="tw"><table class="t"><thead><tr><th>Date</th><th>What</th><th>Type</th><th>Sent to</th><th class="n">How many</th><th class="n">Cost</th></tr></thead><tbody>
@@ -317,10 +344,12 @@ function render(el, ctx, st) {
         ${sl('wb', KNOBS.wb, 0, 80, 5, Math.round(M.useWb * 100), fmtP, "Share of each year's non-renewers who come back the next year")}</fieldset>
       <fieldset><legend>Bring in new members</legend>
         ${sl('n', KNOBS.n, 0, 80, 1, M.useN, fmtN, `Today: about ${today.n} a year`)}
-        ${sl('t', KNOBS.t, 0, 60, 1, M.useT, fmtN, 'Starts at about 1 in 20 homes; change it to what you see')}
+        ${sl('t', KNOBS.t, 0, 60, 1, M.useT, fmtN, `Starts from ${M.turnoverFrom}. Change it to what you see`)}
         ${sl('nj', KNOBS.nj, 0, 100, 5, Math.round(M.useNj * 100), fmtP, 'Of the homes sold each year')}</fieldset>
       <fieldset><legend>Dues</legend>
-        ${sl('base', KNOBS.base, 40, 200, 5, M.useBase, fmtD, `Today: ${money(today.base)}. Members who pay more keep paying it.`)}</fieldset>
+        ${sl('base', KNOBS.base, 40, 200, 5, M.useBase, fmtD, `Today: ${money(today.base)}. Members who pay more keep paying it.`)}
+        ${sl('loss', KNOBS.loss, 0, 50, 5, Math.round((st.loss ?? 0) * 100), fmtP, 'Counts only when dues go up, in the first year. Nobody knows this number: try a few.')}
+        ${M.save ? `<p class="small sl-money">${M.save.big ? `${esc(M.save.big.name)} in ${M.save.big.y}: savings would be <b>${(r => r.c < 0 ? money(-r.c) + ' short' : money(r.c) + ' left')(M.save.rows.find(q => q.hit))}</b> with your plan (today's pace: ${(r => r.a < 0 ? money(-r.a) + ' short' : money(r.a) + ' left')(M.save.atBig)}).` : `Savings after ${M.save.rows.length} years with your plan: <b>${money(M.save.rows[M.save.rows.length - 1].c)}</b>.`} See "Money".</p>` : ''}</fieldset>
       <button type="button" id="bdReset"${M.planDiffers || M.useT !== M.turnover ? '' : ' disabled'}>Back to today's pace</button>
     </div><div class="pchart">
       <h4>Members each year (a full bar is all ${H} homes)</h4>${legend([['k-pace', "Today's pace"], ['k-plan', 'Your plan']])}
@@ -377,14 +406,14 @@ function render(el, ctx, st) {
     </div>`)}`;
   const keepScroll = f => { const y = el.scrollTop; f(); el.scrollTop = y; };
   el.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => ctx.pdf(b.dataset.pdf));
-  el.querySelector('#bdYear').onchange = e => { st.Y = e.target.value; ['r', 'n', 'wb', 't', 'nj', 'base'].forEach(k => st[k] = undefined); render(el, ctx, st); };
-  const scale = { r: 100, wb: 100, nj: 100 };
+  el.querySelector('#bdYear').onchange = e => { st.Y = e.target.value; ['r', 'n', 'wb', 't', 'nj', 'base', 'loss'].forEach(k => st[k] = undefined); render(el, ctx, st); };
+  const scale = { r: 100, wb: 100, nj: 100, loss: 100 };
   el.querySelectorAll('[data-k]').forEach(i => {
     const k = i.dataset.k, out = el.querySelector(`[data-out="${k}"]`), f = k === 'base' ? fmtD : scale[k] ? fmtP : fmtN;
     i.oninput = () => { out.textContent = f(+i.value); };
     i.onchange = () => { st[k] = +i.value / (scale[k] || 1); keepScroll(() => render(el, ctx, st)); };
   });
-  el.querySelector('#bdReset').onclick = () => { ['r', 'n', 'wb', 't', 'nj', 'base'].forEach(k => st[k] = undefined); keepScroll(() => render(el, ctx, st)); };
+  el.querySelector('#bdReset').onclick = () => { ['r', 'n', 'wb', 't', 'nj', 'base', 'loss'].forEach(k => st[k] = undefined); keepScroll(() => render(el, ctx, st)); };
   el.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const t = el.querySelector('#bd-' + b.dataset.jump); if (t) { if (t.tagName === 'DETAILS') t.open = true; t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
   el.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => ctx.openMail(b.dataset.mail || undefined));
   el.querySelectorAll('[data-up]').forEach(i => i.onchange = () => { const f = i.files[0]; i.value = ''; if (f && ctx.upload) ctx.upload(i.dataset.up, f); });
@@ -453,19 +482,22 @@ function deck(doc, M, maps, opt = {}) {
   n++; doc.setFillColor(C.black); doc.rect(0, 0, PW, PH, 'F'); doc.setFillColor(C.gold); doc.rect(0, 0, PW, 8, 'F');
   if (maps.logo) doc.addImage(maps.logo, 'PNG', PW - PM - 140, 56, 140, 140);
   T(((window.PLACE || {}).name || 'HOA').toUpperCase(), PM, 104, { s: 11, b: 1, c: C.gold });
-  T(`${Y} Membership Review`, PM, 156, { s: 44, b: 1, c: '#ffffff' });
+  T(`${Y} Membership ${pub ? 'Report' : 'Review'}`, PM, 156, { s: 44, b: 1, c: '#ffffff' });
   T((window.PLACE || {}).sub || '', PM, 188, { s: 15, c: '#e5e7eb' });
   T(`${tot} of ${H} households paid for ${Y} (${pct(tot, H)}). Prepared ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.`, PM, 210, { s: 12, c: '#9aa5b1' });
   { const ks = [{ v: tot, l: `members in ${Y}`, d: P ? `${sgn(dM) || '0'} vs ${P}` : '' }, { v: P ? pct(S.both.Total, S.mP.Total) : '-', l: `of ${P || 'last year'}'s members renewed`, d: P ? `${S.both.Total} of ${S.mP.Total}` : '' },
-      { v: money(S.dY.Total), l: 'dues collected', d: P ? `${S.dY.Total >= S.dP.Total ? '+' : '-'}${money(Math.abs(S.dY.Total - S.dP.Total))} vs ${P}` : '' }, { v: H - tot, l: 'households not yet members', d: P ? `${M.lapsed.length} of them paid in ${P}` : '' }];
+      { v: money(S.dY.Total), l: 'dues collected', d: P ? `${S.dY.Total >= S.dP.Total ? '+' : '-'}${money(Math.abs(S.dY.Total - S.dP.Total))} vs ${P}` : '' },
+      pub ? { v: H - tot, l: 'neighbors not yet members', d: 'every one is welcome to join' } : { v: H - tot, l: 'households not yet members', d: P ? `${M.lapsed.length} of them paid in ${P}` : '' }];
     const g = 14, w = (PCW - g * 3) / 4;
     ks.forEach((k, i) => { const x = PM + i * (w + g); doc.setFillColor('#1a1a1a'); doc.roundedRect(x, 262, w, 112, 10, 10, 'F'); doc.setFillColor(C.gold); doc.rect(x + 16, 262, 28, 3, 'F');
       T(k.v, x + 16, 310, { s: 34, b: 1, c: '#ffffff' }); T(k.l, x + 16, 334, { s: 10.5, c: '#cbd5dc', w: w - 28 }); if (k.d) T(k.d, x + 16, 358, { s: 10, b: 1, c: C.gold }); }); }
-  { const parts = ['What to do next', 'Members', 'Where growth can come from', 'Growth plan', 'Where membership is heading', 'Dues', 'What predicts joining', pub ? 'Streets' : 'Streets, follow-up and owners'];
+  { const showYears = M.hist.length > 2 || M.budget.length || M.events.length;
+    const parts = pub ? ['The map', 'Members', ...(showYears ? ['Over the years'] : []), ...(M.budget.length ? ['Money'] : []), 'Where membership is heading', 'Dues', 'Streets', 'Help your neighbors join']
+      : ['What to do next', 'Members', 'Where growth can come from', 'Growth plan', 'Where membership is heading', 'Dues', 'What predicts joining', 'Streets, follow-up and owners'];
     T('INSIDE', PM, 430, { s: 9, b: 1, c: C.gold }); const cw = PCW / 4;
     parts.forEach((p, i) => { const x = PM + (i % 4) * cw, yy = 456 + Math.floor(i / 4) * 26; T(String(i + 1).padStart(2, '0'), x, yy, { s: 10, b: 1, c: C.gold }); T(p, x + 22, yy, { s: 10.5, c: '#e5e7eb', w: cw - 30 }); }); }
   doc.setDrawColor('#333333'); doc.setLineWidth(0.6); doc.line(PM, 530, PW - PM, 530);
-  T(pub ? 'Public version: no addresses or owner names. Each street is shaded by its share of members (streets under 5 homes by their area). Numbers from the HOA dues list.' : 'For the board: has addresses and owner names. Do not share outside the board. Numbers from the HOA dues list.', PM, 552, { s: 9.5, c: pub ? '#9aa5b1' : C.gold });
+  T(pub ? `For neighbors: no addresses or owner names, and no street with fewer than 5 homes is shown on its own. Numbers from the HOA dues list.${(opt.info || {})['Website'] ? ` More at ${opt.info['Website']}.` : ''}` : 'For the board: has addresses and owner names. Do not share outside the board. Numbers from the HOA dues list.', PM, 552, { s: 9.5, c: pub ? '#9aa5b1' : C.gold });
 
   // 2 Map
   slide((window.PLACE || {}).sub || (window.PLACE || {}).name || 'The neighborhood', `${tot} of ${H} households are members in ${Y}`);
@@ -482,9 +514,8 @@ function deck(doc, M, maps, opt = {}) {
       [[`Renewed from ${P}`, S.both.Total], [`New in ${Y}`, S.nw.Total], [`Paid ${P}, not yet ${Y}`, M.lapsed.length]].forEach(([l, v]) => { T(l, lx, ly, { s: 10.5, c: C.text }); T(v, lx + lw2, ly, { s: 11, b: 1, a: 'right' }); doc.setDrawColor(C.line); doc.setLineWidth(0.6); doc.line(lx, ly + 6, lx + lw2, ly + 6); ly += 20; }); }
     T((window.PLACE || {}).credits || '', lx, y + ih - 14, { s: 8, c: C.mute, w: lw2 }); }
 
-  // 3 Actions: the text size shrinks until every step fits
-  slide('Summary', 'What to do next');
-  { const avail = BOT - y, tw = PCW - 64; let fs = 16, L, sum;
+  // 3 Actions: the text size shrinks until every step fits (board only)
+  if (!pub) { slide('Summary', 'What to do next'); const avail = BOT - y, tw = PCW - 64; let fs = 16, L, sum;
     for (; fs >= 11; fs -= 0.5) { L = M.actions.map(a => wrap(a, tw, fs)); sum = L.reduce((s, l) => s + Math.max(30, l.length * fs * 1.3), 0); if (sum + (M.actions.length - 1) * 14 <= avail) break; }
     const g = Math.min(44, Math.max(10, (avail - sum) / Math.max(1, M.actions.length - 1)));
     L.forEach((l, i) => { const h = Math.max(30, l.length * fs * 1.3);
@@ -525,19 +556,45 @@ function deck(doc, M, maps, opt = {}) {
     } else histTbl(PM + lw3 + 32, top - 8, PCW - lw3 - 32);
   }
 
-  // 6 Where growth can come from
-  slide('Where growth can come from', `${M.lapsed.length} lapsed members and ${M.never.length} households that have never paid`, 'Lapsed members, who paid last year but not this year, are the easiest to win back.');
+  // 5b Can dues keep up? Savings year by year at today's pace and if half the homes joined, with one big cost (Settings: Savings, Big cost)
+  if (M.budget.length) {
+    const { sav0, big, rows: rows0, nowLeft, atBig, moreM, half2, spend, other } = M.save, usePlan = !pub && M.planDiffers;
+    const rows = usePlan ? rows0.map(r => ({ ...r, b: r.c })) : rows0;
+    slide(pub ? 'Money' : 'Can dues keep up?', nowLeft >= 0 ? `Dues cover the yearly costs, with ${money(nowLeft)} left over in ${M.spendYear}` : `Dues fall ${money(-nowLeft)} short of the yearly costs`,
+      big ? `${big.name}: about ${money(big.amt)} in ${big.y}. ${atBig.a >= 0 ? `At today's pace, savings would cover it.` : `At today's pace, savings would be ${money(-atBig.a)} short.`}${usePlan ? (r => ` With the plan: ${r.c < 0 ? money(-r.c) + ' short' : 'covered'}.`)(rows0.find(q => q.hit)) : ''}` : `It takes about ${M.breakEven} paying members to cover ${M.spendYear} costs of ${money(spend)}; there are ${tot}.`);
+    const nt = note(`${sav0 ? '' : 'Savings not given, so this starts at $0. '}Yearly costs are kept at the ${M.spendYear} level of ${money(spend)}${other ? `, with ${money(other)} a year of other income` : ''}. "Today's pace" is membership if renewals and new members keep going as they did from ${P || 'last year'} to ${Y}. A guide, not a forecast.`);
+    const bw = PCW * 0.62, lw = 66, vw = 110, barW = bw - lw - vw - 10, top = y;
+    H4('Savings at the end of each year', PM, top, bw); leg([[C.pace, "Today's pace"], [C.gold, usePlan ? `With the plan (usual dues ${money(M.useBase)})` : `If half the homes (${half2}) were members`]], PM, top + 18);
+    const mx = Math.max(1, sav0, ...rows.flatMap(r => [r.a, r.b])), all = [{ y: Y, a: sav0, b: sav0, now: 1 }, ...rows], rh = Math.min(46, (nt - 18 - top - 30) / all.length);
+    all.forEach((r, i) => { const cy = top + 30 + i * rh + rh / 2;
+      T(r.y, PM, cy + 3.5, { s: 11, b: 1 }); if (r.now) T('now', PM + 32, cy + 3.5, { s: 8.5, c: C.mute }); if (r.hit) T('cost', PM + 32, cy + 3.5, { s: 8.5, b: 1, c: C.red });
+      doc.setFillColor(C.bar); doc.roundedRect(PM + lw, cy - 10, barW, 20, 4, 4, 'F');
+      const bar = (v, c, yy, h) => { doc.setFillColor(v < 0 ? C.red : c); doc.roundedRect(PM + lw, yy, Math.max(5, barW * Math.min(1, Math.abs(v) / mx)), h, 3, 3, 'F'); };
+      if (r.now) bar(r.a, C.ink, cy - 10, 20); else { bar(r.a, C.pace, cy - 9, 8); bar(r.b, C.gold, cy + 1, 8); }
+      const f = v => v < 0 ? `${money(-v)} short` : money(v);
+      T(f(r.a), PM + bw, cy - 1, { s: 10.5, b: 1, a: 'right', c: r.a < 0 ? C.red : C.ink }); if (!r.now) T(`${usePlan ? 'plan' : 'half'}: ${f(r.b)}`, PM + bw, cy + 11, { s: 8.5, c: r.b < 0 ? C.red : C.mute, a: 'right' }); });
+    if (big) { const r = rows.findIndex(q => q.hit) + 1, cy = top + 30 + r * rh; doc.setDrawColor(C.red); doc.setLineWidth(0.8); doc.setLineDashPattern([3, 2], 0); doc.line(PM + lw, cy, PM + lw + barW, cy); doc.line(PM + lw, cy + rh, PM + lw + barW, cy + rh); doc.setLineDashPattern([], 0); }
+    const ox = PM + bw + 26, ow = PCW - bw - 26;
+    const cards = [[`Yearly costs (${M.spendYear})`, money(spend)], [usePlan ? `Members needed at ${money(M.useBase)} dues` : 'Members needed to cover them', `${M.breakEven} (there are ${tot})`], ['Left over each year now', nowLeft >= 0 ? money(nowLeft) : `${money(-nowLeft)} short`], ['Savings now', sav0 ? money(sav0) : 'not given'],
+      ...(big ? [[`To have ${money(big.amt)} by ${big.y}`, moreM ? `about ${moreM} more members` : 'on track today']] : [['Each new member adds', `about ${money(M.avg)} a year`]])];
+    H4('In short', ox, top, ow); const ch = Math.min(52, (nt - 18 - top - 12 - 6 * (cards.length - 1)) / cards.length);
+    cards.forEach(([l, v], i) => { const yy = top + 12 + i * (ch + 6), last = i === cards.length - 1; doc.setFillColor(last ? C.black : C.soft); doc.roundedRect(ox, yy, ow, ch, 6, 6, 'F');
+      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.gold : C.ink }); });
+  }
+
+  // 6 Where growth can come from (board only)
+  if (!pub) { slide('Where growth can come from', `${M.lapsed.length} lapsed members and ${M.never.length} households that have never paid`, 'Lapsed members, who paid last year but not this year, are the easiest to win back.');
   const gw = PCW * 0.46;
   if (maps.opp) { const ih = BOT - y - 22, iw = Math.min(gw, ih * maps.opp.w / maps.opp.h); doc.addImage(maps.opp.url, 'JPEG', PM, y, iw, iw * maps.opp.h / maps.opp.w);
     leg(pub ? SHADES.map(([c, l]) => [c, l.replace(' are members', '')]) : [[C.green, 'Member'], [C.amber, `Paid ${P || 'last year'}, not ${Y}`], ['#9aa5b1', 'Never paid']], PM, y + iw * maps.opp.h / maps.opp.w + 16); }
   { const x = PM + gw + 28, w = PCW - gw - 28; H4('Streets with the most room to grow', x, y, w);
     const tEnd = table(['STREET', 'AREA', 'MEMBERS', 'LAPSED', 'NEVER PAID'], M.opp.slice(0, 12).map(s => [s.name, s.area, `${s.mY} of ${s.hh}`, s.lapsed, s.never]), { x, w, y: y + 6, left: [0, 1], fs: 9, pad: 3.5 });
     const th = 62, ty = Math.max(tEnd + 18, BOT - th);
-    if (ty + th <= BOT) { const tw2 = (w - 12) / 2; [[M.lapsed.length, `paid in ${P || 'last year'} but not yet ${Y}: send a personal note`], [M.never.length, 'have never paid: send a street letter and event invite']].forEach(([v, l], i) => { const tx = x + i * (tw2 + 12); tile(tx, ty, tw2, th); T(v, tx + 14, ty + 28, { s: 22, b: 1, c: i ? C.ink : C.red }); T(l, tx + 14, ty + 44, { s: 9, c: C.text, w: tw2 - 24 }); }); } }
+    if (ty + th <= BOT) { const tw2 = (w - 12) / 2; [[M.lapsed.length, `paid in ${P || 'last year'} but not yet ${Y}: send a personal note`], [M.never.length, 'have never paid: send a street letter and event invite']].forEach(([v, l], i) => { const tx = x + i * (tw2 + 12); tile(tx, ty, tw2, th); T(v, tx + 14, ty + 28, { s: 22, b: 1, c: i ? C.ink : C.red }); T(l, tx + 14, ty + 44, { s: 9, c: C.text, w: tw2 - 24 }); }); } } }
 
-  // 7 Growth plan: one card per move, spread over the slide
+  // 7 Growth plan: one card per move, spread over the slide (board only)
   const nPlanMax = Math.max(1, ...M.plan.map(p => p.m));
-  slide('Growth plan', M.plan.length ? `${M.plan[0].t}: the biggest single move` : 'The moves likely to add the most members', 'Biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.');
+  if (!pub) { slide('Growth plan', M.plan.length ? `${M.plan[0].t}: the biggest single move` : 'The moves likely to add the most members', 'Biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.');
   { const items = [...M.plan.map((p, i) => ({ n: String(i + 1), t: p.t, body: `${cap(p.who)}. ${p.how}`, foot: `${p.if}. Mailings group: ${p.grp}.`, big: `+${p.m}`, s1: 'members', s2: `+${money(p.d)} a year`, frac: p.m / nPlanMax })),
       { n: '$', t: 'Raise the usual dues', body: `Raising the usual payment by ${money(M.duesUp.add)} adds about ${money(M.duesUp.d)} a year if every member stays. Some may not, so test it with "Play with the numbers" first.`, big: `+${money(M.duesUp.d)}`, s1: 'a year', s2: 'if every member stays' }];
     const gw2 = 150, tw = PCW - 56 - gw2 - 20, avail = BOT - y; let fs = 10.5, hs, sum;
@@ -549,52 +606,82 @@ function deck(doc, M, maps, opt = {}) {
       if (it.foot) { const fl = wrap(it.foot, tw, fs - 1); doc.setTextColor(C.mute); doc.text(fl, PM + 52, top + pad + 28 + bl.length * fs * 1.25 + 2); }
       const gx = PW - PM - 16; T(it.big, gx, top + pad + 18, { s: 22, b: 1, c: C.goldInk, a: 'right' }); T(it.s1, gx, top + pad + 32, { s: 9, c: C.mute, a: 'right' }); T(it.s2, gx, top + pad + 46, { s: 10, b: 1, a: 'right' });
       if (it.frac != null) { doc.setFillColor(C.bar); doc.rect(gx - 120, top + pad + 54, 120, 5, 'F'); doc.setFillColor(C.gold); doc.rect(gx - 120 * it.frac, top + pad + 54, 120 * it.frac, 5, 'F'); }
-      y += h + g; }); }
+      y += h + g; }); } }
 
   // 8 Outlook
-  slide('Where membership is heading', M.planDiffers ? `With the plan, about ${lastP.m} members by ${lastP.y} (today's pace: ${last0.m})` : `At today's pace, membership levels off near ${M.steady0} households`,
-    M.planDiffers ? `Grey is today's pace; gold is the plan set on the right. A full bar is all ${H} homes.` : `Today's pace, with the settings on the right. A full bar is all ${H} homes.`);
-  { const nt = note(`${M.budget.length ? `Budget: ${M.spendYear} spending of ${money(M.spend)} needs about ${M.breakEven} paying members at ${money(M.avgPlan)} average dues. ` : ''}Each extra renewal adds about ${money(M.avg)} a year. Starts from the change between ${P || 'last year'} and ${Y}, so treat this as a guide, not a forecast.`);
-    const bw = PCW * 0.62, lw = 66, vw = 120, barW = bw - lw - vw - 10, top = y;
-    if (M.planDiffers) { leg([[C.pace, "Today's pace"], [C.gold, 'With the plan']], PM + lw, top); }
-    const rows = [{ y: Y, m: tot, d: S.dY.Total, now: 1 }, ...M.proj.map((p, i) => ({ ...p, b: M.base0[i] }))], rh = Math.min(58, (nt - 18 - top - 14) / rows.length);
+  const planOn = M.planDiffers && !pub;
+  slide('Where membership is heading', planOn ? `With the plan, about ${lastP.m} members by ${lastP.y} (today's pace: ${last0.m})` : `At today's pace, membership levels off near ${M.steady0} households`,
+    planOn ? `Grey is today's pace; gold is the plan set on the right. A full bar is all ${H} homes.` : pub ? `If renewals and new members keep going as they did from ${P || 'last year'} to ${Y}. A full bar is all ${H} homes.` : `Today's pace, with the settings on the right. A full bar is all ${H} homes.`);
+  { const nt = note(pub ? `Every neighbor who joins moves these numbers up: each extra member adds about ${money(M.avg)} a year for the neighborhood. This is a guide based on one year's change, not a forecast.`
+      : `${M.budget.length ? `Budget: ${M.spendYear} spending of ${money(M.spend)} needs about ${M.breakEven} paying members at ${money(M.avgPlan)} average dues. ` : ''}Each extra renewal adds about ${money(M.avg)} a year. Starts from the change between ${P || 'last year'} and ${Y}, so treat this as a guide, not a forecast.`);
+    const bw = pub ? PCW : PCW * 0.62, lw = 66, vw = 120, barW = bw - lw - vw - 10, top = y;
+    if (planOn) { leg([[C.pace, "Today's pace"], [C.gold, 'With the plan']], PM + lw, top); }
+    const rows = [{ y: Y, m: tot, d: S.dY.Total, now: 1 }, ...(pub ? M.base0.map(b => ({ ...b, b })) : M.proj.map((p, i) => ({ ...p, b: M.base0[i] })))], rh = Math.min(58, (nt - 18 - top - 14) / rows.length);
     rows.forEach((p, i) => { const ry = top + 14 + i * rh, cy = ry + rh / 2;
       T(p.y, PM, cy + 3.5, { s: 11, b: 1 }); if (p.now) T('now', PM + 32, cy + 3.5, { s: 8.5, c: C.mute });
       doc.setFillColor(C.bar); doc.roundedRect(PM + lw, cy - 11, barW, 22, 4, 4, 'F');
       if (p.now) { doc.setFillColor(C.ink); doc.roundedRect(PM + lw, cy - 11, Math.max(6, barW * p.m / H), 22, 4, 4, 'F'); }
-      else if (M.planDiffers) { doc.setFillColor(C.pace); doc.roundedRect(PM + lw, cy - 9, Math.max(6, barW * p.b.m / H), 8, 3, 3, 'F'); doc.setFillColor(C.gold); doc.roundedRect(PM + lw, cy + 1, Math.max(6, barW * p.m / H), 8, 3, 3, 'F'); }
+      else if (planOn) { doc.setFillColor(C.pace); doc.roundedRect(PM + lw, cy - 9, Math.max(6, barW * p.b.m / H), 8, 3, 3, 'F'); doc.setFillColor(C.gold); doc.roundedRect(PM + lw, cy + 1, Math.max(6, barW * p.m / H), 8, 3, 3, 'F'); }
       else { doc.setFillColor(C.pace); doc.roundedRect(PM + lw, cy - 11, Math.max(6, barW * p.m / H), 22, 4, 4, 'F'); }
-      T(`${p.m} members`, PM + bw, cy - 1, { s: 11, b: 1, a: 'right' }); T(`${money(p.d)} dues${!p.now && M.planDiffers ? ` · pace ${p.b.m}` : ''}`, PM + bw, cy + 11, { s: 8.5, c: C.mute, a: 'right' }); });
-    const ox = PM + bw + 26, ow = PCW - bw - 26;
+      T(`${p.m} members`, PM + bw, cy - 1, { s: 11, b: 1, a: 'right' }); T(`${money(p.d)} dues${!p.now && planOn ? ` · pace ${p.b.m}` : ''}`, PM + bw, cy + 11, { s: 8.5, c: C.mute, a: 'right' }); });
+    if (!pub) { const ox = PM + bw + 26, ow = PCW - bw - 26;
     const cards = [[KNOBS.r, pct(M.useR * 100, 100)], [KNOBS.n, M.useN], [KNOBS.wb, pct(M.useWb * 100, 100)], [KNOBS.nj, `${pct(M.useNj * 100, 100)} of ${M.useT}`], [KNOBS.base, money(M.useBase)], ['Membership levels off near', `${M.steady} (${pct(M.steady, H)} of homes)`]];
     H4(M.planDiffers ? 'The plan' : "Today's pace", ox, top, ow);
     const ch = Math.min(52, (nt - 18 - top - 12 - 6 * (cards.length - 1)) / cards.length);
     cards.forEach(([l, v], i) => { const yy = top + 12 + i * (ch + 6), last = i === cards.length - 1; doc.setFillColor(last ? C.black : C.soft); doc.roundedRect(ox, yy, ow, ch, 6, 6, 'F');
-      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.gold : C.ink }); }); }
+      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.gold : C.ink }); }); } }
 
   // 9 Dues
   slide('Dues', `${M.extraN} members paid more than ${money(M.base)}, adding ${money(M.extra)}`, `${money(M.base)} is the usual payment. Extra giving is ${pct(M.extra, S.dY.Total)} of all dues.`);
-  { const nt = note('The "higher payment" table assumes everyone renews at the new amount, which may not hold.'), top = y;
+  { const nt = note(pub ? `Thank you to every member, and especially the ${M.extraN} who gave more than the usual ${money(M.base)}.` : 'The "higher payment" table assumes everyone renews at the new amount, which may not hold.'), top = y;
+    // public: amounts only a few members paid are grouped, so no one's payment stands out
+    const amts = pub ? (() => { const big = M.amounts.filter(a => a.c >= 5), rest = M.amounts.filter(a => a.c < 5), more = rest.filter(a => a.v > M.base).reduce((t, a) => t + a.c, 0), less = rest.filter(a => a.v < M.base).reduce((t, a) => t + a.c, 0);
+        return [...(less ? [{ l: `Under ${money(M.base)}`, v: 0, c: less }] : []), ...big.map(a => ({ ...a, l: money(a.v) })), ...(more ? [{ l: `Other amounts over ${money(M.base)}`, v: M.base + 1, c: more }] : [])]; })() : M.amounts.map(a => ({ ...a, l: money(a.v) }));
     H4(`What members paid in ${Y}`, PM, top, half); leg([[C.ink, 'The usual payment'], [C.gold, 'Paid more']], PM + 170, top);
-    brows(PM, top + 14, half, M.amounts.map(a => ({ l: money(a.v), v: a.c, t: `${a.c}`, hi: a.v > M.base })), { gap: Math.min(26, (nt - 16 - top - 14) / Math.max(1, M.amounts.length)), lw: 60, vw: 36 });
-    H4('If the usual payment were higher', rx, top, half);
-    const e = table(['USUAL PAYMENT', 'DUES, SAME MEMBERS', 'CHANGE'], M.scen.map(s => [money(s.min), money(s.total), s.total === S.dY.Total ? '-' : '+' + money(s.total - S.dY.Total)]), { x: rx, w: half, y: top + 6 });
+    brows(PM, top + 14, half, amts.map(a => ({ l: a.l, v: a.c, t: `${a.c}`, hi: a.v > M.base })), { gap: Math.min(26, (nt - 16 - top - 14) / Math.max(1, amts.length)), lw: pub ? 120 : 60, vw: 36 });
+    const e = pub ? top - 28 : (H4('If the usual payment were higher', rx, top, half), table(['USUAL PAYMENT', 'DUES, SAME MEMBERS', 'CHANGE'], M.scen.map(s => [money(s.min), money(s.total), s.total === S.dY.Total ? '-' : '+' + money(s.total - S.dY.Total)]), { x: rx, w: half, y: top + 6 }));
     if (P) { H4(`Dues by area, ${P} and ${Y}`, rx, e + 28, half); const ch2 = a => (S.dY[a] >= S.dP[a] ? '+' : '-') + money(Math.abs(S.dY[a] - S.dP[a]));
       table(['', P, Y, 'CHANGE'], [['City', money(S.dP.City), money(S.dY.City), ch2('City')], ['Township', money(S.dP.Township), money(S.dY.Township), ch2('Township')], ['Total', money(S.dP.Total), money(S.dY.Total), ch2('Total')]], { x: rx, w: half, y: e + 34, bold: [2] }); } }
 
-  // 10 What predicts joining
-  slide('What predicts joining', M.predictHead, 'Share of households that are members in each group. Each chart is checked for whether its difference is bigger than chance.');
+  // 10 What predicts joining (board only)
+  if (!pub) { slide('What predicts joining', M.predictHead, 'Share of households that are members in each group. Each chart is checked for whether its difference is bigger than chance.');
   { const cw3 = (PCW - 32) / 3, rows2 = Math.ceil(M.factors.length / 3), th = (BOT - y - 14 * (rows2 - 1)) / rows2;
     M.factors.forEach((f, i) => { const x = PM + (i % 3) * (cw3 + 16), yy = y + Math.floor(i / 3) * (th + 14); tile(x, yy, cw3, th);
       const tl = wrap(f.title, cw3 - 28, 11, 1); doc.setTextColor(C.ink); doc.text(tl, x + 14, yy + 22); const dy = (tl.length - 1) * 13;
       const tag = f.gap == null ? 'TOO FEW TO COMPARE' : f.real ? 'REAL DIFFERENCE' : f.gap >= 8 ? 'MAYBE: TOO FEW HOMES' : 'NO REAL DIFFERENCE'; T(tag, x + 14, yy + 36 + dy, { s: 7.5, b: 1, c: f.real ? C.goldInk : C.mute });
       const best = Math.max(...f.rows.map(r => r.hh ? r.m / r.hh : 0));
       const end = brows(x + 14, yy + 50 + dy, cw3 - 28, f.rows.map(r => ({ l: r.label, v: r.hh ? r.m / r.hh : 0, t: pct(r.m, r.hh), hi: f.real && r.hh && r.m / r.hh === best })), { max: 1, lw: (cw3 - 28) * 0.5, vw: 32, gap: 26, fs: 8.5 });
-      T(f.finding, x + 14, Math.max(end + 8, yy + th - 30), { s: 8.5, c: C.text, w: cw3 - 28 }); }); }
+      T(f.finding, x + 14, Math.max(end + 8, yy + th - 30), { s: 8.5, c: C.text, w: cw3 - 28 }); }); } }
 
   // 11 Streets
-  slide('By street', `All ${S.streets.length} streets, City and Township shown separately`);
-  { const many = S.streets.length > 26; table(['STREET', 'AREA', 'HOUSEHOLDS', `${Y} MEMBERS`, 'JOINED', ...(P ? [`${P} MEMBERS`, 'CHANGE'] : [])], S.streets.map(s => [s.name, s.area, s.hh, s.mY, pct(s.mY, s.hh), ...(P ? [s.mP, sgn(s.mY - s.mP) || '0'] : [])]), { left: [0, 1], fs: many ? 7.5 : 8.5, pad: many ? 2.5 : 3.5, y: y - 8 }); }
+  const bigSt = S.streets.filter(s => s.hh >= 5), small = S.streets.filter(s => s.hh < 5);
+  const smallRow = small.length ? { name: `${small.length} small streets together`, area: '', hh: small.reduce((t, s) => t + s.hh, 0), mY: small.reduce((t, s) => t + s.mY, 0), mP: small.reduce((t, s) => t + (s.mP || 0), 0) } : null;
+  const stRows = pub ? [...bigSt, ...(smallRow && smallRow.hh >= 5 ? [smallRow] : [])] : S.streets;
+  slide('By street', pub ? `Streets with 5 or more homes${smallRow ? '; smaller streets are added together' : ''}` : `All ${S.streets.length} streets, City and Township shown separately`,
+    pub ? 'How many households on each street are members. Is your street near the top? Every neighbor who joins moves it up.' : '');
+  { const many = stRows.length > 26; table(['STREET', 'AREA', 'HOUSEHOLDS', `${Y} MEMBERS`, 'JOINED', ...(P ? [`${P} MEMBERS`, 'CHANGE'] : [])], stRows.map(s => [s.name, s.area, s.hh, s.mY, pct(s.mY, s.hh), ...(P ? [s.mP, sgn(s.mY - s.mP) || '0'] : [])]), { left: [0, 1], fs: many ? 7.5 : 8.5, pad: many ? 2.5 : 3.5, y: y - 8 }); }
+
+  // 11b Help your neighbors join (public only)
+  if (pub) {
+    const place = (window.PLACE || {}).name || 'the HOA', I = opt.info || {};
+    slide('Help your neighbors join', `${H - tot} households are not members yet`, `Most neighbors join because another neighbor asked. Here is how you can help ${place} grow.`);
+    // The HOA's own details come from the Settings tab of its Sheet (Website, How to join, Dues pay for, Events, Contact)
+    const ideas = [
+      ['Be a member yourself', I['How to join'] || `Dues are usually ${money(M.base)} a year. Ask any board member how to join.`],
+      ['What your dues do', I['Dues pay for'] || `Your dues pay for the neighborhood we all share${(M.topCosts || []).length ? `, like ${M.topCosts.slice(0, 3).map(([l]) => l.toLowerCase()).join(', ')}` : ''}.`],
+      ['Ask your next-door neighbors', 'A friendly word from someone they know works better than any letter. Tell them why you belong and what the dues do.'],
+      ['Welcome new neighbors', 'When someone new moves in, say hello and tell them about the HOA. A warm welcome is the best time to invite them to join.'],
+      [I['Events'] ? 'Come, and bring a neighbor' : 'Bring a neighbor to an event', I['Events'] || 'Events are the easiest way to meet the people who run the HOA and to see what dues pay for.'],
+      ['Questions or want to help?', I['Contact'] || 'Talk to any board member. Joining takes a minute.']];
+    const half50 = Math.ceil(H / 2) - tot, bandH = 70, cw3 = (PCW - 32) / 3, th = Math.min(150, (BOT - y - 16 - bandH - 20) / 2);
+    { const by = BOT - bandH; doc.setFillColor(C.black); doc.roundedRect(PM, by, PCW, bandH, 10, 10, 'F'); doc.setFillColor(C.gold); doc.rect(PM + 20, by, 36, 3, 'F');
+      T(half50 > 0 ? `${half50} more members would make it half the neighborhood.` : `More than half the neighborhood belongs. Let's keep growing.`, PM + 20, by + 32, { s: 17, b: 1, c: '#ffffff' });
+      T(`${tot} of ${H} households are members in ${Y}. Every neighbor who joins counts.${I['Website'] ? ` Join at ${I['Website']}.` : ''}`, PM + 20, by + 52, { s: 11, c: '#cbd5dc' }); }
+    ideas.forEach(([t, body], i) => { const x = PM + (i % 3) * (cw3 + 16), yy = y + Math.floor(i / 3) * (th + 16); tile(x, yy, cw3, th);
+      doc.setFillColor(C.gold); doc.circle(x + 26, yy + 28, 13, 'F'); T(i + 1, x + 26, yy + 32.5, { s: 12, b: 1, c: '#111111', a: 'center' });
+      const tl = wrap(t, cw3 - 70, 13, 1); doc.setTextColor(C.ink); doc.text(tl, x + 50, yy + 32);
+      const bl = wrap(body, cw3 - 32, 10.5); doc.setTextColor(C.text); doc.text(bl, x + 16, yy + 60 + (tl.length - 1) * 15); });
+  }
 
   // 12 Follow-up (board only: addresses and names)
   if (P && !pub) {
@@ -620,7 +707,7 @@ function deck(doc, M, maps, opt = {}) {
   // footer
   const total = doc.getNumberOfPages();
   for (let i = 2; i <= total; i++) { doc.setPage(i); doc.setDrawColor(C.line); doc.setLineWidth(0.6); doc.line(PM, PH - 32, PW - PM, PH - 32);
-    T(`${((window.PLACE || {}).name || 'HOA').toUpperCase()} · ${Y} MEMBERSHIP REVIEW${pub ? '' : ' · FOR THE BOARD ONLY'}`, PM, PH - 20, { s: 7.5, b: 1, c: C.mute }); T(`${i} / ${total}`, PW - PM, PH - 20, { s: 8.5, c: C.mute, a: 'right' }); }
+    T(`${((window.PLACE || {}).name || 'HOA').toUpperCase()} · ${Y} MEMBERSHIP ${pub ? 'REPORT' : 'REVIEW · FOR THE BOARD ONLY'}`, PM, PH - 20, { s: 7.5, b: 1, c: C.mute }); T(`${i} / ${total}`, PW - PM, PH - 20, { s: 8.5, c: C.mute, a: 'right' }); }
 }
 function HH_new(M) { return M.S.HH.filter(x => x.typ === 'new'); }
 
