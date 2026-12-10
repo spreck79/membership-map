@@ -340,7 +340,6 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
     <span id="sync" aria-live="polite"></span>
     <label class="btn">Load Excel file<input id="file" type="file" accept=".xlsx,.xls,.xlsm" hidden></label>
     <button id="saveX" hidden>Download Excel</button>
-    <button id="boardLink" hidden>Copy link for the board</button>
     <button id="signOut" hidden>Sign out</button>
   </div>
 </header>
@@ -1143,7 +1142,7 @@ async function connect(id) {
   G.ready = true; shared = true;
   await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
   $('#gate').hidden = true; showTab(); syncNote(canWrite ? 'on' : 'view');
-  ['signOut', 'boardLink', 'saveX'].forEach(x => { $('#' + x).hidden = false; });
+  ['signOut', 'saveX'].forEach(x => { $('#' + x).hidden = false; });
   status(!rows.length ? (canWrite ? 'The Sheet has no house list yet. Click Load Excel file (or drop the HOA\'s Excel list on the page) to start.' : 'The HOA Sheet has no house list yet.')
     : canWrite ? 'Showing the HOA Google Sheet. Changes save to it for everyone.' : 'Showing the HOA Google Sheet (view only).');
   if (!G.timer) G.timer = setInterval(poll, 15000);
@@ -1152,11 +1151,6 @@ $('#signOut').onclick = async () => { if (window.MMPlanes && MMPlanes.on) MMPlan
   try { if (G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
   try { [HINT_KEY, SHEET_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
   await fop('readwrite', st => st.clear()); location.href = location.pathname;
-};
-$('#boardLink').onclick = async () => {
-  const link = location.origin + location.pathname + '?sheet=' + G.sheet;
-  try { await navigator.clipboard.writeText(link); status('Link copied. It opens this Sheet for anyone the folder is shared with; everyone else sees "access denied".'); }
-  catch (e) { status('Link for the board: ' + link); }
 };
 
 // History as rows for the Excel file, and back again
