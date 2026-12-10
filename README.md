@@ -1,0 +1,51 @@
+# HOA membership map
+
+**Type:** a website (plain HTML/CSS/JS) on GitHub Pages. It keeps its data in a Google Sheet.
+
+A map of a neighborhood where each lot is shaded by whether the household is a member of the homeowners association. It's built for an HOA board to use together.
+
+- **Map:** each lot shows its owner, membership and dues. Click a lot to edit it, and pick a year to see who paid that year.
+- **Breakdown:** what's going on with membership and what to do next. It also makes PDFs for the board (with names) and for the public (no names or addresses).
+- **Mailings:** merge a Word letter, print mailing labels and return labels, and download the list.
+- **History:** every change, who made it, and the original uploaded file. Switch a change off to undo it.
+
+## Where the data lives (and why the code holds none)
+
+This code is public, but it contains **no HOA data at all**: no names, addresses, dues, map or neighborhood name. Everything lives in the HOA's own Google Drive folder:
+
+| In the HOA's Drive folder | What it is |
+| --- | --- |
+| **HOA membership** (Google Sheet) | Tabs: *Houses* (one row per house), *HOA record* (money in and out, letters, events), *Change history*, *Settings* |
+| **Map** folder | The private map file: the map, photos, addresses, logo and the neighborhood's name |
+| **Original files** folder | Every file uploaded through the page, named with its date |
+| **History copies** folder | Copies of the whole list, so loading a new list can be undone |
+
+People open the page and click **Sign in with Google**. The page shows the data only if their Google account has access to that folder. Everyone else sees "access denied." Changes save straight to the Sheet, and everyone's page picks them up within about 15 seconds. You can also edit the Sheet directly in Google Sheets.
+
+## Using it
+
+1. Share the HOA's Drive folder with each board member's Google account: **Editor** to make changes, **Viewer** to look.
+2. While the sign-in setup is in Google's "testing" mode, also add each person as a **test user** in Google Cloud (up to 100 people). See [docs/moving-it.md](docs/moving-it.md).
+3. Send them the page link. **Copy link for the board** (top of the page) makes a link that opens the HOA's Sheet directly.
+
+## Running it on your own computer
+
+Serve the `site/` folder on port 8765, which the sign-in setup allows:
+
+```
+python -m http.server 8765 --directory site
+```
+
+Then open http://localhost:8765.
+
+## Publishing
+
+Every push to `main` publishes the `site/` folder to GitHub Pages (`.github/workflows/pages.yml`). The Google sign-in key is in `site/config.js`. It's not a secret: it only works from the addresses listed in its Google Cloud setup.
+
+## Moving it to a new owner or another HOA
+
+See [docs/moving-it.md](docs/moving-it.md).
+
+## License
+
+The code is MIT licensed: see [LICENSE](LICENSE). The spreck79 name, logos, icons, banners and lettering are not covered by the license; all rights reserved. Map credits for each neighborhood are kept in its private map file and shown on the map.

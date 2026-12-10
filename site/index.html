@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOA membership</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical civic tool, calm and exact, like a county clerk's best day.
+   IDEA: a surveyor's plat laid over an aerial photo, with a dues ledger beside it.
+   PICTURE: the aerial map itself, lots shaded green (member) or red (not), filling the screen.
+   COLOUR and TYPE: photo greens and roofs; ledger panel in deep slate; member green, non-member red; Public Sans.
+   LAYOUT: map fills the left, ledger panel on the right; stacks map-then-panel under 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1417);--panel:light-dark(#ffffff,#161d21);--ink:light-dark(#151a1d,#e8ecee);--mute:light-dark(#5c666c,#93a0a7);--line:light-dark(#dde1e3,#2a343a);--yes:#1fa65a;--no:#d93b3b;--na:#8a949a;--accent:light-dark(#9a6410,#ffbd59)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+body{display:flex;flex-direction:column;height:100vh}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding:12px max(2vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:clamp(22px,2.4vw,30px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+#headline{color:var(--mute);font-size:15px;margin-top:3px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+#mapwrap{position:relative;overflow:hidden;background:#33402f;touch-action:none;
+  --m-ground:light-dark(#efe9dc,#161a1d);--m-lot:light-dark(#d3c9b5,#2c3338);--m-bld:light-dark(#e3d9c4,#252c31);--m-bldl:light-dark(#c2b59a,#3d464c);
+  --m-water:light-dark(#b9d2dc,#1b3442);--m-waterl:light-dark(#9fc0cd,#25475a);--m-road:light-dark(#e3a13b,#ffbd59);--m-svc:light-dark(#d8b888,#76603a);
+  --m-text:light-dark(#2b2620,#f6f2ea);--m-halo:light-dark(#efe9dc,#161a1d)}
+#mapwrap.drawn{background:var(--m-ground)}
+#base{display:none;pointer-events:none}#mapwrap.drawn #base{display:inline}#mapwrap.drawn #tiles{display:none}
+#base .wat{fill:var(--m-water);stroke:var(--m-waterl);stroke-width:1.2}#base .nlot{fill:none;stroke:var(--m-lot);stroke-width:1.1;stroke-linejoin:round}
+#base .nbld{fill:var(--m-bld);stroke:var(--m-bldl);stroke-width:.8}
+#base .svc{fill:none;stroke:var(--m-svc);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#base .st{fill:none;stroke:var(--m-road);stroke-linecap:round;stroke-linejoin:round}#base .stend{fill:var(--m-road)}
+#names{display:none;pointer-events:none}#mapwrap.drawn #names{display:inline}
+#names text{font-family:"Public Sans",system-ui,sans-serif;font-weight:600;letter-spacing:.03em;fill:var(--m-text);stroke:var(--m-halo);paint-order:stroke;stroke-linejoin:round}
+#mapwrap.drawn .lot{fill-opacity:.55}#mapwrap.drawn .lot.u{fill-opacity:.3}#mapwrap.drawn .lot:hover,#mapwrap.drawn .lot.sel{fill-opacity:.75}
+#mapwrap.drawn .bld{stroke:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.5))}
+#view{right:66px;top:12px;display:flex;padding:4px;gap:2px}
+#view button{background:none;border:0;color:#d5dde0;min-height:40px;padding:0 14px;border-radius:9px}
+#view button:hover{background:rgba(255,255,255,.1)}#view button[aria-pressed=true]{background:#ffbd59;color:#11171a}
+#mapwrap.drawn .credit{color:var(--m-text);text-shadow:0 0 3px var(--m-halo),0 0 3px var(--m-halo),0 0 1px var(--m-halo)}
+@media(prefers-color-scheme:light){#mapwrap.drawn .lot{fill-opacity:.68}#mapwrap.drawn .lot.u{fill-opacity:.35}#mapwrap.drawn .lot:hover,#mapwrap.drawn .lot.sel{fill-opacity:.85}}
+:root[data-theme=light] #mapwrap.drawn .lot{fill-opacity:.68}:root[data-theme=dark] #mapwrap.drawn .lot{fill-opacity:.55}
+.credit .cm{display:none}#mapwrap.drawn .credit .cm{display:inline}#mapwrap.drawn .credit .cp{display:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none}
+#map.drag{cursor:grabbing}
+.lot{stroke-width:1.2;fill-opacity:.42;cursor:pointer;transition:fill-opacity .15s}
+.lot.y{fill:var(--yes);stroke:#c9f5d9}.lot.n{fill:var(--no);stroke:#ffd2d2}.lot.u{fill:var(--na);stroke:#e4e8ea;fill-opacity:.25}
+.lot:hover{fill-opacity:.62}.lot.sel{stroke:#fff;stroke-width:3.5;fill-opacity:.6}
+.road{display:none;fill:none;stroke:rgba(20,24,26,.38);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.bld{fill:none;stroke:rgba(255,255,255,.55);stroke-width:.8;pointer-events:none}
+.glass{position:absolute;background:rgba(14,19,22,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#eef2f3;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#years{left:12px;top:12px;display:flex;padding:4px;gap:2px}
+#years button{background:none;border:0;color:#d5dde0;min-height:40px;padding:0 14px;border-radius:9px;white-space:nowrap}
+#years button:hover{background:rgba(255,255,255,.1)}
+#years button[aria-pressed=true]{background:#fff;color:#11171a}
+#legend{left:12px;bottom:28px;padding:12px 14px;min-width:220px;font-size:14px}
+#legend .lg{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+#legend strong{font-size:22px;font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:right}
+#legend .bar{height:6px;border-radius:3px;background:var(--no);margin:8px 0;overflow:hidden}
+#legend .bar span{display:block;height:100%;background:var(--yes);width:0;transition:width .3s}
+#legend .dues{color:#b6c2c7;font-size:14px}
+#legend .dues b{color:#fff;font-size:16px}
+#legend .sale{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}#legend .sale[hidden]{display:none}#legend .sale i{width:12px;height:12px;border-radius:3px;background:#ffbd59;flex:none}
+#salemk{pointer-events:none}#salemk rect{fill:#ffbd59;stroke:#11171a;stroke-width:1.5}#salemk text{font:800 11px "Public Sans",system-ui,sans-serif;fill:#11171a;letter-spacing:.04em}
+.forsale{display:flex;align-items:center;gap:10px;margin:12px 0 2px;font-weight:600;cursor:pointer}.forsale input{width:20px;height:20px;min-height:0;margin:0;accent-color:#e3a13b}.forsale .small{font-weight:400}
+#legend label{display:flex;align-items:center;gap:8px;color:#d5dde0;font-size:13.5px;margin-top:8px;cursor:pointer}#legend input{width:18px;height:18px;min-height:0;margin:0;accent-color:#fff}
+.arealine{fill:none;stroke:#fff;stroke-width:3.5;stroke-dasharray:10 7;stroke-linecap:round;pointer-events:none}.areacase{fill:none;stroke:rgba(10,14,16,.75);stroke-width:7;stroke-linecap:round;pointer-events:none}
+.arealbl{font:800 30px "Public Sans",system-ui,sans-serif;fill:#fff;stroke:rgba(10,14,16,.8);stroke-width:5px;paint-order:stroke;letter-spacing:.04em;pointer-events:none}
+#areag.off{display:none}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none;align-self:center}
+#zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
+#zoom button{width:44px;height:44px;font-size:22px;padding:0;background:rgba(14,19,22,.82);color:#fff;border-color:transparent}
+#tip{position:absolute;pointer-events:none;background:rgba(15,20,23,.95);color:#eef2f3;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.4;max-width:290px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:none;z-index:5}
+#tip b{font-size:15px}#tip .row{display:flex;justify-content:space-between;gap:16px}#tip .k{color:#a9b6bc}
+.credit{position:absolute;right:8px;bottom:6px;font-size:13px;color:#f1f4f5;text-shadow:0 1px 2px #000;pointer-events:none;text-align:right}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overflow-x:hidden;padding:18px 20px 28px;display:flex;flex-direction:column;gap:20px}
+aside section+section{border-top:1px solid var(--line);padding-top:18px}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
+button,.btn{font:600 15px "Public Sans",system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center}
+input,select{font:16px "Public Sans",system-ui,sans-serif;min-height:44px;width:100%;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#results{list-style:none;margin:6px 0 0;padding:0}
+#results li button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-weight:400;min-height:40px;white-space:normal;padding:6px 4px}
+.card h3{margin:0 0 2px;font-size:20px;line-height:1.2}
+.card .sub{color:var(--mute);font-size:14px;margin-bottom:6px}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;color:#fff}
+.owner{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.owner h4{margin:14px 0 6px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.wide{grid-column:1/-1}.ro{background:light-dark(#eceff1,#1f272c);color:var(--mute)}.owner>div{margin-bottom:8px}
+label{font-size:13px;color:var(--mute);display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+#status{font-size:14px;color:var(--mute)}
+#status.warn{color:var(--no)}
+.empty{color:var(--mute);font-size:15px;margin:0}
+details summary{cursor:pointer;color:var(--mute);font-size:14px}
+.small{font-size:13px;color:var(--mute)}
+#drop{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#111;color:#fff;border:2px solid #FFBD59;border-radius:12px;padding:12px 20px;font:600 16px "Public Sans";display:none;z-index:9;pointer-events:none;max-width:92vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+main[hidden],#bd[hidden],#mail[hidden],#hist[hidden]{display:none}
+.logo{width:56px;height:56px;border-radius:12px;flex:none;display:block}
+button.primary{background:#ffbd59;color:#111;border-color:#ffbd59}
+#tabs button[aria-pressed=true]{background:#111;color:#ffbd59}
+.ttl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px}
+#tabs{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+#tabs button{border:0;background:none;min-height:38px;padding:0 16px;border-radius:8px}
+#tabs button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+#bd,#mail,#hist{flex:1;min-height:0;overflow-y:auto;padding:24px max(3vw,16px) 48px}
+#bd>*,#mail>*,#hist>*{max-width:1120px;margin-inline:auto}
+#sync{font-size:13.5px;color:var(--mute);display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}#sync b{color:var(--ink)}#sync .dot{width:9px;height:9px;border-radius:50%;background:var(--na);display:inline-block}#sync.on .dot{background:#1fa65a}#sync.busy .dot{background:#FFBD59}#sync button{min-height:36px}
+#hist h2{font-size:26px;margin:0 0 4px}#hist .lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
+#hist .hl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#hist .hl>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:start;padding:14px 2px;border-bottom:1px solid var(--line)}
+#hist .hl b{font-weight:600}#hist .hl .when{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
+#hist .hl details{margin-top:6px;font-size:14px;color:var(--mute)}#hist .hl summary{cursor:pointer;width:max-content}#hist .hl details ul{margin:6px 0 0;padding-left:18px}
+#hist .hl>li.done{opacity:.6}#hist .hl details li{padding:2px 0}#hist .tag{font-size:12.5px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+#hist .hl button{min-height:40px}#hist .hact{display:flex;align-items:center;gap:14px}#hist .del{color:var(--no)}
+#hist .sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;min-height:40px}#hist .sw input{position:absolute;opacity:0;width:1px;height:1px}
+#hist .sw i{width:42px;height:24px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}#hist .sw i::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+#hist .sw input:checked+i{background:#FFBD59}#hist .sw input:checked+i::after{transform:translateX(18px)}#hist .sw input:focus-visible+i{outline:2px solid #FFBD59;outline-offset:2px}#hist .sw span{width:2em}#hist .hf{display:block;margin-top:4px}#hist .hf .link{min-height:0;padding:0}#hist .empty{color:var(--mute);padding:28px 0}#hist .hfoot{margin-top:22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
+#ask{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(520px,92vw);padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#ask::backdrop{background:rgba(0,0,0,.45)}#askQ{margin:0 0 16px;font-size:16px;line-height:1.45}#askB{display:flex;flex-direction:column;gap:8px}#askB button{min-height:44px;text-align:left;padding:8px 14px}
+.dropok{outline:3px dashed #FFBD59 !important;outline-offset:3px;background:color-mix(in srgb,#FFBD59 10%,transparent) !important}
+.mfilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 16px;margin:8px 0 10px}.mfilters label,.blk{display:grid;gap:4px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.mstreets{margin:4px 0 10px}.mstreets summary{cursor:pointer;font-weight:600;min-height:32px}.mst{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;margin:8px 0;font-size:14px}
+.mst input,.inl input,.mlist input[type=checkbox]{width:auto;min-height:0;accent-color:#c98a1c}
+.inl{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:8px}
+.mcount{margin:8px 0}.link{min-height:0;padding:0 4px;border:0;background:none;text-decoration:underline;color:var(--accent);font-weight:600}
+.mlist{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}.mlist thead th{position:sticky;top:0;background:var(--panel);z-index:1}
+.mlist td{vertical-align:top}.mlist .mi{min-height:34px;font-size:14px;padding:0 8px;min-width:12em}.mlist tr.off td{opacity:.45}
+.flag{font-size:12px;color:#b45309;margin-top:2px}.warn{color:#b45309}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}button[disabled]{opacity:.45;cursor:not-allowed}
+.mcustom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-bottom:8px}.mcustom label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+textarea{font:15px "Public Sans",system-ui,sans-serif;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-sizing:border-box}
+code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a2418);padding:1px 5px;border-radius:5px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;max-width:min(640px,92vw);box-shadow:0 6px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#toast.on{opacity:1}#toast.warn{background:#7c2d12}
+.bd-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:16px}
+.bd-h{font-size:clamp(22px,2.6vw,32px);line-height:1.1;margin:0;font-weight:800;text-wrap:balance}
+.yearpick{display:flex;align-items:center;gap:8px;font-size:14px}.yearpick select{width:auto}
+.bd-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.bd-card h3{margin:0 0 6px;font-size:20px}.bd-card h4{margin:12px 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.bd-card p{margin:6px 0 10px;max-width:75ch}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+.t{width:100%;border-collapse:collapse;font-size:14px}.t th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px}.t td{padding:6px;border-top:1px solid var(--line)}.t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Breakdown tab (#bd): the on-screen version of the PDF. Black and gold like the HOA logo. One card per section, no boxes inside boxes; charts: bars are dark, the one to notice is gold. */
+#bd{--bd-bar:light-dark(#232a30,#d9dfe2);--bd-on-bar:light-dark(#fff,#111);--bd-track:light-dark(#ecebe6,#252f35);--bd-pace:light-dark(#aab1b6,#5f6b72);--bd-gold:#ffbd59;--bd-goldink:light-dark(#8a5a0b,#ffbd59);--bd-soft:light-dark(#f7f5ef,#1b2327);--bd-goldsoft:light-dark(#fff3dc,#2b2416)}
+#bd .kick{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--bd-goldink)}
+/* hero */
+#bd .bd-hero{background:#0b0b0b;color:#f2f2f0;border-radius:16px;padding:26px 30px 22px;margin-bottom:14px;box-shadow:inset 0 4px 0 var(--bd-gold)}
+#bd .bd-top{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:20px;margin:0}
+#bd .bd-hero .kick{color:var(--bd-gold)}
+#bd .bd-logo{flex:none;width:56px;height:56px;border-radius:10px}
+#bd .bd-hero .bd-h{color:#fff;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:800;max-width:26ch;margin:0}
+#bd .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:24px 0 22px}
+#bd .kpis>div{padding:2px 20px;border-left:1px solid #2c2c2c}#bd .kpis>div:first-child{padding-left:0;border-left:0}
+#bd .kpis b{display:block;font-size:clamp(26px,3vw,36px);line-height:1.05;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+#bd .kpis span{display:block;font-size:14px;line-height:1.35;color:#b8bec1;margin-top:6px}
+#bd .kpis em{display:block;font-style:normal;font-size:13px;font-weight:600;color:var(--bd-gold);margin-top:4px}
+#bd .bd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-top:18px;border-top:1px solid #2c2c2c}
+#bd .bd-hero .yearpick{display:flex;align-items:center;gap:10px;color:#b8bec1;font-size:14px;font-weight:600}
+#bd .bd-hero .yearpick select{width:auto;min-height:42px;padding:0 10px;background:#1a1a1a;color:#fff;border:1px solid #3a3a3a;border-radius:8px;font-weight:700}
+#bd .bd-pdf{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#bd .bd-pdf-l{font-size:14px;font-weight:600;color:#b8bec1;margin-right:2px}
+#bd .bd-pdf button{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px 6px 12px;border-radius:10px;text-align:left;line-height:1.2;white-space:nowrap;background:transparent;color:#fff;border:1px solid #4a4a4a}
+#bd .bd-pdf button:hover{border-color:var(--bd-gold)}
+#bd .bd-pdf button.primary{background:var(--bd-gold);color:#111;border-color:var(--bd-gold)}
+#bd .bd-pdf button svg{flex:none}
+#bd .bd-pdf button b{display:block;font-size:15px}#bd .bd-pdf button small{display:block;font-size:12px;font-weight:500;opacity:.75}
+#bd .bd-src{margin:16px 0 0;font-size:13px;line-height:1.5;color:#8f979b;max-width:90ch}
+/* jump bar */
+#bd .bd-nav{position:sticky;top:-24px;z-index:3;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:10px 0;margin:0 auto 4px;background:var(--bg);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+#bd .bd-nav::-webkit-scrollbar{display:none}
+#bd .bd-nav button{flex:none;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:14px;font-weight:600}
+#bd .bd-nav button:hover{background:var(--panel);color:var(--ink)}
+#bd .bd-nav button.gold{color:var(--bd-goldink)}#bd .bd-nav button.gold::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bd-gold);margin-right:7px;vertical-align:1px}
+#bd .bd-nav button:last-child{margin-right:28px}
+/* sections */
+#bd .bd-sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 32px 30px;margin-bottom:16px;scroll-margin-top:64px}
+#bd .bd-sec h3{margin:0 0 12px;font-size:clamp(20px,2.2vw,25px);line-height:1.25;font-weight:800;text-wrap:balance;max-width:44ch}
+#bd .bd-sec p{max-width:72ch}
+#bd .lead{margin:0 0 24px;font-size:16px;line-height:1.55;color:color-mix(in srgb,var(--ink) 82%,var(--panel))}
+#bd .bd-sec h4{margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--ink);letter-spacing:0;text-transform:none}
+#bd .bd-sec h4.mt,#bd .bd-sec .mt{margin-top:30px}
+#bd .cols2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px 44px;align-items:start}
+#bd .cols2.money{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}@media (max-width:1150px){#bd .cols2.money{grid-template-columns:1fr}}
+#bd .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:28px 40px}
+#bd .tile{border-top:1px solid var(--line);padding-top:16px}
+#bd .tile .bar-row{grid-template-columns:minmax(0,9em) minmax(0,1fr) auto}
+#bd .tile p{margin:12px 0 0}
+#bd .small{font-size:13px;line-height:1.45;color:var(--mute)}
+#bd p.small{margin:12px 0 0}
+/* tables */
+#bd .tw{overflow-x:auto}
+#bd .t{font-size:14.5px}
+#bd .t th{font-size:12.5px;font-weight:600;color:var(--mute);text-transform:none;letter-spacing:0;padding:0 10px 8px;border-bottom:1px solid color-mix(in srgb,var(--ink) 35%,transparent);white-space:nowrap}
+#bd .t td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}
+#bd .t th:first-child,#bd .t td:first-child{padding-left:0}#bd .t th:last-child,#bd .t td:last-child{padding-right:0}
+#bd .t tbody tr:first-child td{border-top:0}
+#bd .t tr.tot td{font-weight:800;border-top:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+#bd .t tr.ev td{border-top:0;padding-top:0}#bd .t .nw,#bd .t .st{white-space:nowrap}
+#bd .t .wbar{width:24%;min-width:90px;vertical-align:middle}
+/* what to do next */
+#bd .acts{list-style:none;margin:0;padding:0;counter-reset:a;display:grid}
+#bd .acts li{counter-increment:a;display:grid;grid-template-columns:28px minmax(0,1fr);gap:16px;align-items:start;font-size:16px;line-height:1.5;padding:14px 0;border-top:1px solid var(--line)}
+#bd .acts li:first-child{border-top:0;padding-top:2px}#bd .acts li:last-child{padding-bottom:0}
+#bd .acts li::before{content:counter(a);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:14px}
+#bd .acts li span{padding-top:1px;max-width:78ch}
+/* bars */
+#bd .bars{display:grid;gap:9px}
+#bd .bar-row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(3.5em,auto);align-items:center;gap:12px;font-size:14px}
+#bd .bl{line-height:1.25}
+#bd .bv{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;text-align:right}
+#bd .bt{height:10px;background:var(--bd-track);border-radius:5px;overflow:hidden}
+#bd .bt span{display:block;height:100%;border-radius:5px;background:var(--bd-bar)}
+#bd .bar-row.hi .bt span{background:var(--bd-gold)}#bd .bar-row.hi .bv{color:var(--bd-goldink)}
+#bd .lgd{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 12px}
+#bd .lgd i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
+#bd .k-mem{background:var(--bd-bar);color:var(--bd-on-bar)}#bd .k-new,#bd .k-plan{background:var(--bd-gold);color:#111}
+#bd .k-lap{background:var(--no);color:#fff}#bd .k-never{background:var(--bd-track);color:var(--mute)}#bd .k-pace{background:var(--bd-pace)}
+#bd .stk-row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:12px;align-items:center;margin:10px 0;font-size:14px;font-weight:600}
+#bd .stk{display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--bd-track);gap:2px}
+#bd .stk span{display:grid;place-items:center;font-size:12.5px;font-weight:700;min-width:0;overflow:hidden}
+#bd .stk.mini{height:10px;border-radius:5px;gap:1px}#bd .stk.mini span{font-size:0}
+/* members each year */
+#bd .cols{display:flex;align-items:flex-end;gap:20px;min-height:180px;padding:0 4px;border-bottom:1px solid var(--line)}
+#bd .col{flex:1;max-width:64px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#bd .col b{font-variant-numeric:tabular-nums;font-size:14px}
+#bd .col .cb{width:100%;background:var(--bd-bar);border-radius:5px 5px 0 0}#bd .col.now .cb{background:var(--bd-gold)}
+#bd .cyrs{display:flex;gap:20px;padding:6px 4px 0}#bd .cyrs span{flex:1;max-width:64px;text-align:center;font-size:13px;color:var(--mute)}#bd .cyrs span.now{color:var(--ink);font-weight:700}
+/* lists */
+#bd .plain{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;font-size:14px}
+#bd .plain li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}#bd .plain li:first-child{border-top:0}
+#bd .plain li .small{text-align:right}#bd .plain li>span:first-child{white-space:nowrap}
+#bd .lapsed .plain{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));column-gap:40px;max-height:300px}
+#bd .lapsed .plain li{border-top:1px solid var(--line)}
+/* growth plan */
+#bd .plan{display:grid}
+#bd .pl{display:grid;grid-template-columns:28px minmax(0,1fr) 190px;gap:16px 24px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
+#bd .pl:first-child{border-top:0;padding-top:4px}#bd .pl:last-child{padding-bottom:0}
+#bd .pn{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:14px}
+#bd .pl:last-child .pn{background:none;color:var(--bd-goldink);box-shadow:inset 0 0 0 2px var(--bd-gold)}
+#bd .pl-t{display:block;font-size:17px;line-height:1.3;margin:2px 0 6px}
+#bd .pl p{margin:0 0 6px;font-size:14.5px;line-height:1.5;color:var(--mute)}
+#bd .pl-gain{text-align:right;font-size:13px;line-height:1.4;color:var(--mute)}
+#bd .pl-gain b{display:inline;font-size:28px;line-height:1;font-weight:800;color:var(--bd-goldink);font-variant-numeric:tabular-nums;margin-right:5px}
+#bd .pl-gain span{display:block}#bd .pl-gain .pl-u{display:inline}
+#bd .pl-gain .pl-d{font-weight:700;color:var(--ink);font-size:14px;margin-top:4px}
+#bd .pl-bar{height:6px;background:var(--bd-track);border-radius:3px;margin:8px 0 6px;overflow:hidden}#bd .pl-bar i{display:block;height:100%;background:var(--bd-gold);margin-left:auto;border-radius:3px}
+#bd .link{white-space:normal;text-align:left;min-height:32px;padding:0;color:var(--bd-goldink)}
+/* play with the numbers */
+#bd .bd-play{border-color:color-mix(in srgb,var(--bd-gold) 70%,var(--line));box-shadow:inset 0 4px 0 var(--bd-gold)}
+#bd .play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"knobs res" "knobs chart";grid-template-rows:auto 1fr;gap:28px 44px;align-items:start}
+#bd .play .res{grid-area:res}#bd .play .knobs{grid-area:knobs}#bd .play .pchart{grid-area:chart}
+#bd .play fieldset{border:0;margin:0 0 8px;padding:0;min-width:0}
+#bd .play fieldset+fieldset{border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+#bd .play legend{float:left;width:100%;font-size:14.5px;font-weight:700;color:var(--ink);padding:0;margin:0 0 8px}
+#bd .sl{display:block;clear:both;padding:6px 0 10px 14px;margin:0 0 6px;color:var(--ink);font-size:14.5px;box-shadow:inset 3px 0 0 var(--bd-track);border-radius:0}
+#bd .sl.chg{box-shadow:inset 3px 0 0 var(--bd-gold)}
+#bd .sl-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;line-height:1.3}
+#bd .sl-top b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bd .sl.chg .sl-top b{color:var(--bd-goldink)}
+#bd .sl input{display:block;min-height:30px;padding:0;margin:2px 0;border:0;background:none;accent-color:#e0a000;width:100%;cursor:pointer}
+#bd .sl-hint{display:block;font-size:12.5px;color:var(--mute);line-height:1.35}
+#bd #bdReset{width:100%;margin-top:8px;background:transparent}
+#bd .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#bd .res>div{border-radius:12px;padding:14px 16px;background:var(--bd-soft)}
+#bd .res>div:first-child{background:var(--bd-goldsoft)}
+#bd .res b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#bd .res>div:first-child b{color:var(--bd-goldink)}
+#bd .res span{display:block;font-size:13.5px;line-height:1.3;color:var(--mute);margin-top:4px}
+#bd .res em{display:block;font-style:normal;font-size:12.5px;font-weight:700;margin-top:6px;color:var(--ink)}
+#bd .proj{display:grid;gap:8px;margin-bottom:6px}
+#bd .pr{display:grid;grid-template-columns:5.6em minmax(0,1fr) 8.5em;gap:12px;align-items:center;font-size:14px}
+#bd .py{font-weight:700;white-space:nowrap}#bd .py .small{font-weight:500}
+#bd .pb{display:grid;gap:3px;align-content:center;min-height:24px}
+#bd .pb span{display:block;height:9px;border-radius:5px;min-width:3px}#bd .pb span:only-child{height:16px}
+#bd .pv{text-align:right;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}#bd .pv b{font-size:15px}#bd .pv span{display:block;font-size:12.5px;color:var(--mute)}
+/* streets (details) */
+#bd details.bd-more summary{cursor:pointer;list-style:none;color:var(--ink);font-size:inherit;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+#bd details.bd-more summary::-webkit-details-marker{display:none}
+#bd details.bd-more summary h3{margin:0}
+#bd .sum-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:600;color:var(--ink);background:var(--bg)}
+#bd .sum-btn::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+#bd details[open] .sum-btn::after{transform:rotate(-135deg) translate(-2px,0)}
+#bd details.bd-more summary:hover .sum-btn{border-color:var(--bd-gold)}
+#bd .sum-btn .o,#bd details[open] .sum-btn .c{display:none}#bd details[open] .sum-btn .o{display:inline}
+#bd details.bd-more[open] summary{margin-bottom:20px}
+/* add more information */
+#bd .gnote{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;align-items:start;padding:16px 18px;border-radius:12px;background:var(--bd-soft);margin:0 0 20px}
+#bd .gnote>b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#111;color:var(--bd-gold);font-size:16px;box-shadow:inset 0 0 0 1px #333}
+#bd .gnote p{margin:0;font-size:14.5px;line-height:1.6}
+#bd .upl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+#bd .up{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--line);border-radius:12px}
+#bd .up-h{display:flex;align-items:center;gap:10px}
+#bd .upn{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:13px}
+#bd .up h4{font-size:16.5px;margin:0}
+#bd .up p{margin:0;font-size:14px;line-height:1.5}
+#bd .ftag{display:inline-block;font:600 12px ui-monospace,Consolas,monospace;padding:2px 7px;border-radius:6px;background:var(--bd-track);margin-right:5px}
+#bd .ust{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--mute)}#bd .ust i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--bd-pace)}#bd .ust.ok{color:var(--ink)}#bd .ust.ok i{background:var(--yes)}
+#bd .up-acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:auto;padding-top:6px}
+#bd .up .btn{background:var(--bd-gold);color:#111;border-color:var(--bd-gold)}
+#bd .vtag{display:inline-block;margin:0 0 12px!important;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;color:var(--mute);background:var(--bd-track)}#bd .vtag.ok{color:var(--bd-goldink);background:var(--bd-goldsoft)}
+@media(max-width:860px){.two{grid-template-columns:1fr}
+  #bd .kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}#bd .kpis>div:nth-child(3){padding-left:0;border-left:0}
+  #bd .cols2{grid-template-columns:1fr}
+  #bd .play{grid-template-columns:1fr;grid-template-areas:"res" "knobs" "chart";grid-template-rows:none}
+  #bd .bd-sec{padding:24px 24px 26px}#bd .bd-nav{top:0}#bd{overflow:visible}}
+@media(max-width:600px){#bd .bd-bar{flex-direction:column;align-items:stretch}#bd .bd-pdf{display:grid;grid-template-columns:1fr}#bd .bd-pdf button{width:100%}
+  #bd .pl{grid-template-columns:28px minmax(0,1fr)}#bd .pl-gain{grid-column:2;text-align:left}#bd .pl-bar{max-width:220px}#bd .pl-bar i{margin-left:0}}
+@media(max-width:520px){#bd .bd-hero{padding:20px 18px 18px;border-radius:14px}#bd .bd-logo{width:44px;height:44px}#bd .kpis{margin:18px 0}#bd .kpis>div{padding:0 0 0 14px}#bd .kpis>div:nth-child(odd){padding-left:0}
+  #bd .bd-sec{padding:20px 18px 22px;border-radius:12px}
+  #bd .res{grid-template-columns:1fr;gap:8px}#bd .res>div{display:grid;grid-template-columns:6.6em minmax(0,1fr);column-gap:12px;align-items:center;padding:12px 14px}#bd .res b{grid-row:span 2;font-size:22px}#bd .res span{margin:0}#bd .res em{margin-top:2px}
+  #bd .pr{grid-template-columns:4.8em minmax(0,1fr);row-gap:2px}#bd .proj{gap:12px}#bd .pr .pv{grid-column:2;text-align:left}#bd .pv span{display:inline;margin-left:6px}
+  #bd .bar-row{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}#bd .tile .bar-row{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto}
+  #bd .stk-row{grid-template-columns:1fr;gap:4px}#bd .acts li{font-size:15.5px}#bd .t .wbar{display:none}
+  #bd .lapsed .plain{grid-template-columns:1fr}}
+@media(max-width:860px){body{height:auto}main{grid-template-columns:1fr}#mapwrap{height:68vh;min-height:420px}aside{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:520px){#years button{padding:0 9px;font-size:14px}#legend{min-width:0;bottom:24px;padding:10px}#legend strong{font-size:18px}.credit{font-size:11px;left:8px}#view{right:auto;left:12px;top:66px}header .actions{width:100%}header .actions>*{flex:1}}
+#gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}#gate[hidden]{display:none}
+.gbox{max-width:540px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}.gbox h1{margin:0 0 6px;font-size:24px}
+.gbox p{margin:10px 0}.gbox input[type=url]{width:100%;box-sizing:border-box;margin:6px 0 12px}.gerr{color:var(--no)}
+</style>
+<script>window.PLACE = {};</script>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<div id="gate"><div class="gbox"><h1>HOA membership map</h1><div id="gBody"><p>Loading…</p></div></div></div>
+<header>
+  <div class="ttl"><img class="logo" id="logo" alt="" width="56" height="56" hidden><div><h1 id="pName">HOA membership</h1><div class="small" id="pSub"></div><div id="headline">Sign in to see the map</div></div>
+    <nav id="tabs" aria-label="Views"><button data-t="map" aria-pressed="true">Map</button><button data-t="breakdown" aria-pressed="false">Breakdown</button><button data-t="mail" aria-pressed="false">Mailings</button><button data-t="hist" aria-pressed="false">History</button></nav></div>
+  <div class="actions">
+    <span id="sync" aria-live="polite"></span>
+    <label class="btn">Load Excel file<input id="file" type="file" accept=".xlsx,.xls,.xlsm" hidden></label>
+    <button id="saveX" hidden>Download Excel</button>
+    <button id="boardLink" hidden>Copy link for the board</button>
+    <button id="signOut" hidden>Sign out</button>
+  </div>
+</header>
+<main>
+  <div id="mapwrap">
+    <svg id="map" aria-label="Aerial map of the neighborhood with lots shaded by membership" preserveAspectRatio="xMidYMid meet">
+      <defs><clipPath id="reach"></clipPath><mask id="roadmask" maskUnits="userSpaceOnUse"></mask><mask id="roadedge" maskUnits="userSpaceOnUse"></mask><mask id="fixmask" maskUnits="userSpaceOnUse"></mask><clipPath id="edgeclip"></clipPath><mask id="basefade" maskUnits="userSpaceOnUse"></mask></defs>
+      <g id="base" mask="url(#basefade)"></g><g id="tiles"></g><g id="lots" clip-path="url(#reach)" mask="url(#roadmask)"></g><g id="lotsfix" mask="url(#fixmask)"></g><g id="edges" clip-path="url(#edgeclip)" pointer-events="none"></g><g id="blds"></g><g id="roads"></g><g id="areag" clip-path="url(#reach)"><path id="areacase" class="areacase" vector-effect="non-scaling-stroke"/><path id="area" class="arealine" vector-effect="non-scaling-stroke"/><text id="lblC" class="arealbl" text-anchor="middle">CITY</text><text id="lblT" class="arealbl" text-anchor="middle">TOWNSHIP</text></g><g id="names"></g><g id="salemk"></g>
+    </svg>
+    <div id="years" class="glass" role="group" aria-label="Show membership for"></div>
+    <div id="view" class="glass" role="group" aria-label="Map style"><button data-v="photo" aria-pressed="true">Photo</button><button data-v="map" aria-pressed="false">Map</button></div>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit whole neighborhood">⤢</button></div>
+    <div id="legend" class="glass" aria-live="polite">
+      <div class="lg"><i class="dot" style="background:var(--yes)"></i><strong id="sYes">–</strong><span>members</span></div>
+      <div class="lg"><i class="dot" style="background:var(--no)"></i><strong id="sNo">–</strong><span>not members</span></div>
+      <div class="bar"><span id="bar"></span></div>
+      <div class="sale" id="sSaleL" hidden><i></i><span><b id="sSale">0</b> for sale</span></div>
+      <div class="dues"><b id="sDues">–</b> <span id="sDuesL">dues paid</span></div>
+      <label><input type="checkbox" id="showArea" checked> City / Township line</label>
+    </div>
+    <div id="tip"></div>
+    <div class="credit" id="credit"></div>
+  </div>
+  <aside>
+    <section><h2>Find a house or owner</h2><input id="q" type="search" placeholder="e.g. a street or an owner's last name" autocomplete="off"><ul id="results"></ul></section>
+    <section id="detail"><p class="empty">Hover a lot to see who lives there. Click a lot to see and edit its membership and dues.</p></section>
+    <section>
+      <h2>Spreadsheet</h2>
+      <div id="status"></div>
+      <p class="small">Every change is saved straight to the HOA's Google Sheet, so everyone sees it. Drop the newest mailing list .xlsx anywhere on the page to replace the list (you can switch that off in History).</p>
+      <button id="reset" hidden>Discard my edits</button>
+      <label class="inl" style="display:flex;margin:10px 0 0"><input type="checkbox" id="allowClosed"> Allow changes to closed years</label>
+      <div id="offmap"></div>
+    </section>
+  </aside>
+</main>
+<div id="bd" hidden></div>
+<div id="mail" hidden></div>
+<div id="hist" hidden></div>
+<dialog id="ask"><p id="askQ"></p><div id="askB"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="drop">Drop the file anywhere: the page works out what it is. Or drop it on an upload card.</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="houses.js"></script>
+<script src="report.js"></script>
+<script src="breakdown.js"></script>
+<script src="mail.js"></script>
+<script src="history.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[$,]/g, '')); return isNaN(n) ? 0 : n; };
+const money = n => '$' + Math.round(n).toLocaleString();
+const SUFX = { RD: 'RD', ROAD: 'RD', CIR: 'CIR', CIRCLE: 'CIR', CR: 'CIR', CT: 'CT', COURT: 'CT', TRL: 'TRL', TRAIL: 'TRL', LN: 'LN', LANE: 'LN', DR: 'DR', DRIVE: 'DR', ST: 'ST', STREET: 'ST' };
+const akey = s => { const w = String(s || '').toUpperCase().replace(/\./g, ' ').replace(/\bPOINTE\b/g, 'POINT').split(/\s+/).filter(Boolean); if (w.length && SUFX[w[w.length - 1]]) w[w.length - 1] = SUFX[w[w.length - 1]]; return w.join(' '); };
+const loose = k => k.split(' ').filter(w => !Object.values(SUFX).includes(w)).join(' ');
+const STORE = 'membership-map-rows-v1';
+const svg = $('#map'), tip = $('#tip');
+let D, rows = [], cols = [], years = [], mode = 'Current', byKey = new Map(), sel = null, vb, full, dirty = false, srcName = 'an empty Sheet';
+// Downloads are ordinary browser downloads
+let downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); } };
+
+const H = MMHouse;
+let extraCols = [];
+// the HOA record that is not one row per house: mailings and events, and the budget
+const MORE = 'membership-map-more-v1';
+let more = { record: [] };
+
+const saveMore = (o = {}) => { if (G.ready && !canWrite) { more.record = structuredClone(baseMore || []); renderBreakdown(); viewOnly(); return; } recordMore(o); pushRecord(); };
+const rowAddr = r => r['Property Address'] || '';
+const isMember = r => num(r[mode === 'Current' ? latestYear() : mode]) > 0;
+const allowClosed = () => $('#allowClosed').checked;
+let toastT; const status = (msg, warn) => { const s = $('#status'); s.textContent = msg; s.className = warn ? 'warn' : ''; const t = $('#toast'); if (t && document.querySelector('main').hidden) { t.textContent = msg; t.className = 'on' + (warn ? ' warn' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', warn ? 9000 : 5000); } };
+
+function setRows(newRows, newYears, label, extra) {
+  const ty = H.thisYear(), want = [String(ty), ...(new Date().getMonth() >= 9 ? [String(ty + 1)] : [])];
+  years = [...new Set([...newYears, ...want])].sort().reverse();
+  if (extra) extraCols = extra;
+  cols = H.columns(years, extraCols);
+  newRows.forEach(r => cols.forEach(c => { if (r[c] == null) r[c] = ''; }));
+  rows = newRows; srcName = label || srcName;
+  byKey = new Map(); const lz = new Map();
+  rows.forEach(r => { const k = akey(rowAddr(r)); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); });
+  byKey.forEach((_, k) => { const l = loose(k); lz.set(l, lz.has(l) ? null : k); });
+  D.houses.forEach(h => { if (!byKey.has(h.k)) { const alt = lz.get(loose(h.k)); if (alt && !D.houses.some(o => o.k === alt)) { byKey.set(h.k, byKey.get(alt)); byKey.delete(alt); } } });
+  // City or Township comes from the township's own lot records (h.a), whatever the loaded list says
+  D.houses.forEach(h => { if (h.a) (byKey.get(h.k) || []).forEach(r => { if (H.area(r) !== h.a) r['Area'] = h.a; }); });
+  if (mode !== 'Current' && !years.includes(mode)) mode = 'Current';
+  drawYears(); paint(); offMap(); drawArea(); renderBreakdown(); renderMail();
+}
+
+function save(o = {}) {
+  if (G.ready && !canWrite) { G.force = true; readAll().then(applyAll).catch(() => {}); viewOnly(); return; }
+  dirty = true; recordRows(o); pushRows();
+  if (G.ready) status('Saved to the HOA Google Sheet. Everyone sees it.'); renderBreakdown();
+}
+
+function drawYears() {
+  $('#years').innerHTML = ['Current', ...years].map(y => `<button aria-pressed="${y === mode}" data-y="${esc(y)}">${y === 'Current' ? 'Now' : esc(y)}</button>`).join('');
+}
+$('#years').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.y; drawYears(); paint(); if (sel != null) detail(sel); });
+
+function houseState(h) { const rs = byKey.get(h.k); if (!rs) return 'u'; return rs.some(isMember) ? 'y' : 'n'; }
+let vorG = null, areaD = '';
+function drawArea() {
+  if (!vorG) return;
+  const del = vorG.delaunay, cc = vorG.circumcenters, he = del.halfedges, tri = del.triangles, nH = D.houses.length;
+  const ar = D.houses.map(h => { const rs = byKey.get(h.k); return rs ? (/^\s*t/i.test(rs[0]['Area'] || '') ? 'T' : 'C') : null; });
+  let d = '';
+  // real line: where City lots meet Township lots (township GIS), built by scratch/parcels.py
+  if (D.areaLine) d = D.areaLine.map(l => 'M' + l.map(p => p[0] + ',' + p[1]).join('L')).join('');
+  else for (let e = 0; e < he.length; e++) {
+    const o = he[e]; if (o < e) continue;
+    const i = tri[e], j = tri[e % 3 === 2 ? e - 2 : e + 1];
+    if (i >= nH || j >= nH || !ar[i] || !ar[j] || ar[i] === ar[j]) continue;
+    const t1 = Math.floor(e / 3), t2 = Math.floor(o / 3);
+    d += `M${cc[2 * t1].toFixed(1)},${cc[2 * t1 + 1].toFixed(1)}L${cc[2 * t2].toFixed(1)},${cc[2 * t2 + 1].toFixed(1)}`;
+  }
+  areaD = d; $('#area').setAttribute('d', d); $('#areacase').setAttribute('d', d);
+  [['C', '#lblC'], ['T', '#lblT']].forEach(([a, id]) => {
+    const pts = D.houses.filter((h, i) => ar[i] === a).map(h => h.c); const el = $(id);
+    if (!pts.length) { el.textContent = ''; return; }
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const best = pts.reduce((b, p) => Math.hypot(p[0] - mx, p[1] - my) < Math.hypot(b[0] - mx, b[1] - my) ? p : b);
+    el.setAttribute('x', best[0]); el.setAttribute('y', best[1] + 10); el.textContent = a === 'C' ? 'CITY' : 'TOWNSHIP';
+  });
+}
+$('#showArea').addEventListener('change', e => $('#areag').classList.toggle('off', !e.target.checked));
+function paint() {
+  let y = 0, n = 0, dues = 0;
+  D.houses.forEach((h, i) => { const s = houseState(h); h.el.setAttribute('class', 'lot ' + s + (sel === i ? ' sel' : '')); if (s === 'y') y++; else if (s === 'n') n++; });
+  const label = mode === 'Current' ? 'current status' : mode;
+  const dueYear = mode === 'Current' ? (years.find(x => rows.some(q => num(q[x]) > 0)) || years[0]) : mode;
+  rows.forEach(r => { dues += num(r[dueYear]); });
+  const sale = D.houses.filter(h => (byKey.get(h.k) || []).some(r => r['For Sale']));
+  $('#salemk').innerHTML = sale.map(h => `<g transform="translate(${h.c[0]},${h.c[1]})"><g class="sk"><rect x="-30" y="-10" width="60" height="20" rx="5"/><text text-anchor="middle" y="4">FOR SALE</text></g></g>`).join('');
+  $('#sSale').textContent = sale.length; $('#sSaleL').hidden = !sale.length; saleS = 0; fitSale();
+  $('#sYes').textContent = y; $('#sNo').textContent = n; $('#sDues').textContent = money(dues);
+  $('#sDuesL').textContent = 'dues paid in ' + dueYear; $('#bar').style.width = (100 * y / Math.max(1, y + n)) + '%';
+  $('#headline').textContent = `${y} of ${y + n} homes are members (${label}), ${Math.round(100 * y / Math.max(1, y + n))}%`;
+}
+
+function tipHTML(h) {
+  const rs = byKey.get(h.k);
+  if (!rs) return `<b>${esc(h.k)}</b><div class="k">Not on the mailing list</div>`;
+  const r0 = rs[0], m = H.mailTo(r0);
+  let s = `<b>${esc(rowAddr(r0))}</b><div class="k">${esc(H.area(r0))}</div>`;
+  s += `<div style="margin-top:6px">${esc(H.envelope(r0))}</div>`;
+  if (m.away) s += `<div class="k">Mail goes to ${esc(m.street)}, ${esc(m.city)}</div>`;
+  const fs = rs.find(r => r['For Sale']); if (fs) s += `<div style="margin-top:6px;color:#ffbd59;font-weight:700">For sale since ${esc(fs['For Sale'])}</div>`;
+  s += `<div class="row" style="margin-top:6px"><span class="k">Member now (${esc(latestYear())})</span><span>${num(r0[latestYear()]) > 0 ? 'Yes' : 'No'}</span></div>`;
+  years.forEach(y => { const t = rs.reduce((a, r) => a + num(r[y]), 0); s += `<div class="row"><span class="k">${esc(y)} dues${H.closed(y) ? ' (closed)' : ''}</span><span>${t ? money(t) : '—'}</span></div>`; });
+  const tot = rs.reduce((a, r) => a + years.reduce((b, y) => b + num(r[y]), 0), 0);
+  s += `<div class="row"><span class="k">Total paid</span><span>${money(tot)}</span></div>`;
+  const note = rs.map(r => r['Notes']).filter(Boolean).join(' · ');
+  if (note) s += `<div class="k" style="margin-top:6px">Note: ${esc(note)}</div>`;
+  return s;
+}
+
+function detail(i) {
+  const h = D.houses[i], rs = byKey.get(h.k), el = $('#detail');
+  if (!rs) { el.innerHTML = `<div class="card"><h3>${esc(h.k)}</h3><div class="sub">This house is not on the mailing list.</div></div>`; return; }
+  const r = rs[0], m = H.mailTo(r), mem = rs.some(isMember), id = f => 'f_' + f.replace(/\W/g, '');
+  const F = (f, l, o = {}) => `<div${o.wide ? ' class="wide"' : ''}><label for="${id(f)}">${esc(l)}</label><input id="${id(f)}" data-f="${esc(f)}" value="${esc(r[f] ?? '')}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.ro ? ' readonly class="ro"' : ''}${o.im ? ` inputmode="${o.im}"` : ''}${o.type ? ` type="${o.type}"` : ''} autocomplete="off"></div>`;
+  const autoEnv = H.envelope({ ...r, 'Envelope Name': '' });
+  el.innerHTML = `<div class="card"><h3>${esc(rowAddr(r))}</h3><div class="sub">${esc(H.area(r))}</div><span class="pill" style="background:var(--${mem ? 'yes' : 'no'})">${mem ? 'Member' : 'Not a member'} · ${mode === 'Current' ? 'now' : esc(mode)}</span>
+    <label class="forsale"><input type="checkbox" id="forsale"${r['For Sale'] ? ' checked' : ''}> For sale${r['For Sale'] ? ` <span class="small">since ${esc(r['For Sale'])}</span>` : ''}</label>
+    <div class="owner">
+      <div style="font-weight:600">${esc(H.envelope(r))}</div>
+      <div class="small">Mail to: ${esc(m.street)}, ${esc(m.city)}</div>
+      <h4>Owners (from county records)</h4>
+      <div class="grid2">${F('Owner 1 First', 'Owner 1 first')}${F('Owner 1 Last', 'Owner 1 last')}${F('Owner 2 First', 'Owner 2 first')}${F('Owner 2 Last', 'Owner 2 last')}${F('Company or Trust', 'Company or trust', { wide: 1 })}</div>
+      <h4>On letters</h4>
+      <div class="grid2">${F('Envelope Name', 'Envelope name (blank = owner names)', { wide: 1, ph: autoEnv })}${F('Greeting', 'Greeting (blank = Dear Neighbor)', { wide: 1, ph: 'Dear Neighbor' })}</div>
+      <h4>Contact</h4>
+      <div class="grid2">${F('Email', 'Email', { wide: 1, type: 'email' })}${F('Phone', 'Phone', { type: 'tel' })}${F('New Owner Year', 'New owner since', { im: 'numeric' })}</div>
+      <h4>Mail to (only if not the house)</h4>
+      <div class="grid2">${F('Mail To Street', 'Street', { wide: 1 })}${F('Mail To City', 'City')}<div class="grid2">${F('Mail To State', 'State')}${F('Mail To ZIP', 'ZIP', { im: 'numeric' })}</div></div>
+      <h4>Dues ($)</h4>
+      <div class="grid2">${[...years].sort().map(y => F(y, y + (H.closed(y) ? ' (closed)' : ''), { im: 'decimal', ro: H.closed(y) && !allowClosed() })).join('')}</div>
+      <h4>Notes</h4>${F('Notes', 'Notes', { wide: 1 })}
+      ${r['Updated'] ? `<div class="small">Last changed ${esc(r['Updated'])}</div>` : ''}
+    </div><div class="actions" style="margin-top:12px"><button class="primary" id="apply">Save changes</button></div></div>`;
+  $('#forsale').onchange = e => { r['For Sale'] = e.target.checked ? H.today() : ''; r['Updated'] = H.today(); save(); paint(); detail(i);
+    status(e.target.checked ? rowAddr(r) + ' marked for sale.' : rowAddr(r) + ' no longer for sale.'); };
+  $('#apply').onclick = () => {
+    let changed = false;
+    el.querySelectorAll('[data-f]').forEach(f => { if (f.readOnly) return; const k = f.dataset.f; let v = f.value.trim(); if (H.isYear(k)) v = num(v) ? String(num(v)) : ''; if ((r[k] ?? '') !== v) { r[k] = v; changed = true; } });
+    if (!changed) { status('Nothing changed.'); return; }
+    r['Updated'] = H.today(); save(); paint(); detail(i);
+  };
+}
+
+function select(i, center) {
+  sel = i; paint(); detail(i);
+  if (center) { const c = D.houses[i].c, w = Math.min(vb.w, 420), h = vb.h * w / vb.w; vb = { x: c[0] - w / 2, y: c[1] - h / 2, w, h }; setVB(); }
+}
+
+function offMap() {
+  const keys = new Set(D.houses.map(h => h.k));
+  const miss = [...byKey.entries()].filter(([k]) => !keys.has(k));
+  $('#offmap').innerHTML = miss.length ? `<details><summary>${miss.length} address${miss.length > 1 ? 'es' : ''} on the list but not on the map</summary><ul class="small">${miss.map(([k, rs]) => `<li>${esc(rowAddr(rs[0]))}, ${esc(H.envelope(rs[0]))}</li>`).join('')}</ul><p class="small">Ask Claude to place new addresses on the map.</p></details>` : '';
+}
+
+// Search
+$('#q').addEventListener('input', () => {
+  const q = $('#q').value.trim().toUpperCase(); const ul = $('#results');
+  if (q.length < 2) { ul.innerHTML = ''; return; }
+  const hits = [];
+  D.houses.forEach((h, i) => { const rs = byKey.get(h.k) || []; const hay = (h.k + ' ' + rs.map(r => [H.envelope(r), r['Owner 1 First'], r['Owner 1 Last'], r['Owner 2 First'], r['Owner 2 Last'], r['Company or Trust'], r['Email']].join(' ')).join(' ')).toUpperCase(); if (hay.includes(akey(q)) || hay.includes(q)) hits.push(i); });
+  ul.innerHTML = hits.slice(0, 8).map(i => { const rs = byKey.get(D.houses[i].k) || []; return `<li><button data-i="${i}">${esc(rs[0] ? rowAddr(rs[0]) : D.houses[i].k)} <span class="small">${esc(rs.map(r => H.envelope(r)).join(' / '))}</span></button></li>`; }).join('') || '<li class="small">No match</li>';
+});
+$('#results').addEventListener('click', e => { const b = e.target.closest('button'); if (b) select(+b.dataset.i, true); });
+
+// Map pan & zoom
+function setVB() {
+  // keep the middle of the view over the map so it can't be dragged off into empty space
+  const cx = Math.min(Math.max(vb.x + vb.w / 2, -150), D.w + 150), cy = Math.min(Math.max(vb.y + vb.h / 2, -150), D.h + 150);
+  vb.x = cx - vb.w / 2; vb.y = cy - vb.h / 2;
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); fitNames(); fitSale();
+}
+function scale() { return Math.max(vb.w / svg.clientWidth, vb.h / svg.clientHeight); }
+function toMap(cx, cy) { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function zoomAt(f, cx, cy) {
+  const p = cx == null ? { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 } : toMap(cx, cy);
+  const w = Math.min(Math.max(vb.w * f, 120), D.w * 1.2), k = w / vb.w;
+  vb = { x: p.x - (p.x - vb.x) * k, y: p.y - (p.y - vb.y) * k, w, h: vb.h * k }; setVB();
+}
+svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+$('#zin').onclick = () => zoomAt(1 / 1.4); $('#zout').onclick = () => zoomAt(1.4); $('#zfit').onclick = () => { vb = { ...full }; setVB(); };
+let drag = null;
+svg.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y, moved: false, id: e.pointerId }; });
+svg.addEventListener('pointermove', e => {
+  if (drag && e.pointerId === drag.id) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; svg.setPointerCapture(e.pointerId); svg.classList.add('drag'); tip.style.display = 'none'; }
+    if (drag.moved) { const s = scale(); vb.x = drag.vx - dx * s; vb.y = drag.vy - dy * s; setVB(); return; }
+  }
+  const t = e.target.closest('.lot');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = tipHTML(D.houses[+t.dataset.i]); tip.style.display = 'block';
+  const r = $('#mapwrap').getBoundingClientRect(); let x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
+  if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 16;
+  if (y + tip.offsetHeight > r.height - 8) y = Math.max(8, e.clientY - r.top - tip.offsetHeight - 16);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+svg.addEventListener('pointerup', e => {
+  if (drag && !drag.moved) { const t = e.target.closest('.lot'); if (t) select(+t.dataset.i); }
+  drag = null; svg.classList.remove('drag');
+});
+svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+
+// Excel in/out (SheetJS loads on first use)
+const libs = {};
+function lib(url) { return libs[url] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + url)); document.head.appendChild(s); }); }
+const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+async function readExcel(file) {
+  status('Reading ' + file.name + '…');
+  try {
+    await lib(XLSX_URL);
+    const wb = XLSX.read(await file.arrayBuffer());
+    const ws = wb.Sheets[wb.SheetNames.find(n => /^houses$/i.test(n)) || wb.SheetNames.find(n => /up to date/i.test(n)) || wb.SheetNames[0]];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+    const got = H.readSheet(aoa, akey);
+    const g = H.guard(rows, got.rows, [...new Set([...got.years, ...years])], akey, allowClosed() || !rows.length); // the first list loaded is taken as it is
+    const side = (re, parse, key) => { const n = wb.SheetNames.find(x => re.test(x)); if (!n) return 0;
+      try { more[key] = parse(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' })); return more[key].length; } catch (e) { return 0; } };
+    if (side(/^hoa record$/i, H.parseRecord, 'record')) saveMore({ label: `HOA record from ${file.name}` });
+    const hs = wb.SheetNames.find(x => /^(change )?history$/i.test(x)); if (hs) mergeHist(XLSX.utils.sheet_to_json(wb.Sheets[hs], { header: 1, defval: '', raw: false }), file.name);
+    setRows(got.rows, got.years, file.name, got.extra); save({ label: `Loaded the list from ${file.name}`, replace: true, file });
+    const bits = [`Loaded ${got.rows.length} houses from ${file.name}${got.layout === 'old' ? ' (old layout, converted)' : ''}.`, g.changed.length ? `${g.changed.length} changed.` : 'No changes.'];
+    if (g.missing.length) bits.push(`${g.missing.length} house${g.missing.length > 1 ? 's' : ''} from before ${g.missing.length > 1 ? 'are' : 'is'} not in this file: ${g.missing.slice(0, 4).join(', ')}${g.missing.length > 4 ? '…' : ''}.`);
+    if (g.blocked.length) bits.push(`${g.blocked.length} change${g.blocked.length > 1 ? 's' : ''} to closed years ignored (${g.blocked.slice(0, 3).join('; ')}${g.blocked.length > 3 ? '…' : ''}). Tick "Allow changes to closed years" and load again to accept them.`);
+    status(bits.join(' '), g.blocked.length > 0 || g.missing.length > 0);
+  } catch (err) { status('Could not read that file: ' + err.message, true); }
+}
+$('#file').addEventListener('change', e => { if (e.target.files[0]) readExcel(e.target.files[0]); e.target.value = ''; });
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; $('#drop').style.display = 'grid'; } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').style.display = 'none'; } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').style.display = 'none'; [...e.dataTransfer.files].forEach((f, i) => setTimeout(() => dropFile(f), i * 50)); });
+const endDrag = () => { dragDepth = 0; $('#drop').style.display = 'none'; document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok')); };
+// A drop target inside a tab: the card lights up, and the file goes straight to it
+function dropOn(el, take) {
+  if (!el) return;
+  el.addEventListener('dragover', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); el.classList.add('dropok'); });
+  el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('dropok'); });
+  el.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); endDrag(); const f = e.dataTransfer.files[0]; if (f) take(f); });
+}
+// A file dropped anywhere else: work out what it is
+async function dropFile(f) {
+  if (/\.docx$/i.test(f.name)) { await uploadMore('letter', f); return; }
+  if (/\.doc$/i.test(f.name)) { status('That is an old Word file (.doc). Open it in Word and use File > Save As > Word Document (.docx), then drop that.', true); return; }
+  if (!/\.(xlsx|xls|xlsm|csv)$/i.test(f.name)) { status(`${f.name} can't be used here. Drop an Excel file (.xlsx), a CSV, or the author's letter (.docx).`, true); return; }
+  let kind = 'list';
+  try {
+    await lib(XLSX_URL);
+    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string', raw: true }) : XLSX.read(await f.arrayBuffer());
+    const names = wb.SheetNames, houses = names.some(n => /^houses$|up to date/i.test(n)), rec = names.some(n => /^hoa record$/i.test(n));
+    const top = XLSX.utils.sheet_to_json(wb.Sheets[names[0]], { header: 1, defval: '', raw: false }).slice(0, 12).map(r => r.join(' ').toLowerCase()).join(' | ');
+    const addr = /address|street|owner/.test(top), recy = /\bitem\b|\bamount\b|expense|income|\bcost\b/.test(top) && /\bdate\b|\byear\b/.test(top);
+    if (!houses && (rec ? !addr || !/\b20\d\d\b/.test(top) : recy && !addr)) kind = 'record';
+  } catch (err) { status('Could not read that file: ' + err.message, true); return; }
+  if (kind === 'record') { await uploadMore('record', f); return; }
+  const pick = await ask(`What is <b>${esc(f.name)}</b>?`, [['new', 'The new dues list', 'Replaces the list on the map. You can switch it off in History.'], ['older', "Older years' dues", 'Adds only the years and amounts that are missing. Keeps your list.'], ['', 'Cancel']]);
+  if (pick === 'new') readExcel(f); else if (pick === 'older') uploadMore('older', f);
+}
+// A small question box with buttons; resolves to the chosen value ('' for cancel)
+function ask(html, choices) {
+  return new Promise(ok => { const d = $('#ask'); $('#askQ').innerHTML = html;
+    $('#askB').innerHTML = choices.map(([v, l, sub], i) => `<button data-v="${esc(v)}" class="${i ? '' : 'primary'}">${esc(l)}${sub ? `<br><span class="small">${esc(sub)}</span>` : ''}</button>`).join('');
+    const done = v => { d.close(); ok(v); };
+    $('#askB').querySelectorAll('button').forEach(b => b.onclick = () => done(b.dataset.v)); d.oncancel = e => { e.preventDefault(); done(''); };
+    try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } });
+}
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+async function offer(filename, data) {
+  try { await downloads.save({ filename, data }); return true; }
+  catch (err) { status(err.code === 'declined' ? 'Download cancelled.' : 'Download not available here (' + (err.code || err.message) + ').', err.code !== 'declined'); return false; }
+}
+$('#saveX').onclick = async () => {
+  try {
+    await lib('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+    const buf = await H.writeWorkbook(ExcelJS, rows, years, extraCols, { ...more, history: histRows() });
+    if (await offer(`hoa-homeowners-${today()}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))) { dirty = false; status('Excel file saved, with your edits. Closed years are locked in it.'); }
+  } catch (err) { status('Could not build the Excel file: ' + err.message, true); }
+};
+$('#reset').onclick = null;
+
+// PDF: map snapshot + full list
+async function makePdf(kind) {
+  const pub = kind === 'public';
+  status(pub ? 'Building the public PDF…' : 'Building the board PDF…');
+  try {
+    await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+    const Y = bdState.Y || (mode === 'Current' ? latestYear() : mode);
+    const P = years.includes(String(+Y - 1)) ? String(+Y - 1) : null;
+    const M = MMBreakdown.model(ctx(), Y, bdState);
+    const paidIn = (h, yr) => { const rs = byKey.get(h.k); return rs && yr ? rs.reduce((a, r) => a + num(r[yr]), 0) > 0 : false; };
+    // Public: shade each lot by its street's share of members (street and side, as in the Streets table)
+    const shareOf = new Map(); if (pub) { const st = new Map(); M.S.HH.forEach(x => { const s = st.get(x.skey + '|' + x.area) || { n: 0, m: 0 }; s.n++; if (x.y > 0) s.m++; st.set(x.skey + '|' + x.area, s); });
+      M.S.HH.forEach(x => { const s = st.get(x.skey + '|' + x.area); shareOf.set(x.k, s.n >= 5 ? s.m / s.n : M.S.mY[x.area] / (M.S.hh[x.area] || 1)); }); } // streets under 5 homes take their area's share, so no house stands out
+    const pubColor = h => shareOf.has(h.k) ? MMBreakdown.shadeOf(shareOf.get(h.k)) + 'd9' : 'rgba(138,148,154,.15)';
+    const maps = pub ? { member: await mapImage(pubColor, true), opp: await mapImage(pubColor, false) } : {
+      member: await mapImage(h => byKey.get(h.k) ? (paidIn(h, Y) ? 'rgba(31,166,90,.55)' : 'rgba(217,59,59,.5)') : 'rgba(138,148,154,.3)', true),
+      opp: await mapImage(h => !byKey.get(h.k) ? 'rgba(138,148,154,.15)' : paidIn(h, Y) ? 'rgba(31,166,90,.5)' : paidIn(h, P) ? 'rgba(224,160,0,.85)' : 'rgba(154,165,177,.55)', false)
+    };
+    try { const bl = await (await fetch(window.PLACE.logo || 'data:,')).blob(); maps.logo = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(bl); }); } catch (e) {}
+    MMBreakdown.deck(doc, M, maps, { pub });
+    if (await offer(`hoa-${Y}-membership-review-${pub ? 'public' : 'board'}-${today()}.pdf`, doc.output('blob'))) status(pub ? 'Public PDF saved. It has no addresses or owner names.' : 'Board PDF saved. It has addresses and owner names: keep it within the board.');
+  } catch (err) { status('Could not build the PDF: ' + err.message, true); }
+}
+
+// Map picture for the PDF: lots coloured by colorOf(house)
+async function mapImage(colorOf, withArea) {
+  const f = full, k = 1500 / Math.max(f.w, f.h), cv = document.createElement('canvas'); cv.width = Math.round(f.w * k); cv.height = Math.round(f.h * k);
+  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, -f.x * k, -f.y * k);
+  await Promise.all(D.tiles.map(t => new Promise(ok => { const im = new Image(); im.onload = () => { g.drawImage(im, t.x, t.y, D.tile, D.tile); ok(); }; im.onerror = ok; im.src = t.f; })));
+  const lc = document.createElement('canvas'); lc.width = cv.width; lc.height = cv.height;
+  const l = lc.getContext('2d'); l.setTransform(k, 0, 0, k, -f.x * k, -f.y * k); l.save(); l.clip(reachPath);
+  const fx = D.houses.filter(h => lotPoly(h)); // lots with drawn (corrected) lines
+  D.houses.forEach(h => { if (lotPoly(h)) return; l.fillStyle = colorOf(h); l.strokeStyle = 'rgba(255,255,255,.8)'; l.lineWidth = 1.2; l.fill(h.path); l.stroke(h.path); });
+  l.restore();
+  const mc = document.createElement('canvas'); mc.width = cv.width; mc.height = cv.height; const mx = mc.getContext('2d'); mx.setTransform(k, 0, 0, k, -f.x * k, -f.y * k);
+  mx.fill(nearArea); mx.lineCap = 'round'; mx.lineJoin = 'round'; mx.lineWidth = lotBand; D.roads.forEach(r => { if (r.w !== 'service') mx.stroke(new Path2D('M' + r.p.join('L'))); });
+  l.save(); l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'destination-in'; l.drawImage(mc, 0, 0); l.restore();
+  // Drawn lots: clear the computed lots under them, then paint them whole (no reach limit)
+  l.globalCompositeOperation = 'destination-out'; fx.forEach(h => l.fill(h.path));
+  l.globalCompositeOperation = 'source-over'; fx.forEach(h => { l.fillStyle = colorOf(h); l.strokeStyle = 'rgba(255,255,255,.8)'; l.lineWidth = 1.2; l.fill(h.path); l.stroke(h.path); });
+  const edgeArea = new Path2D(); if (fx.length < D.houses.length) edgeArea.addPath(reachPath); fx.forEach(h => edgeArea.addPath(h.path));
+  l.globalCompositeOperation = 'destination-out'; l.lineCap = 'round'; l.lineJoin = 'round';
+  roadCut.forEach(r => { l.lineWidth = r.w; l.stroke(r.p); }); roadEnds.forEach(p => l.fill(p));
+  const ec = document.createElement('canvas'); ec.width = cv.width; ec.height = cv.height; const e = ec.getContext('2d');
+  e.setTransform(k, 0, 0, k, -f.x * k, -f.y * k); e.clip(edgeArea); e.lineCap = 'round'; e.lineJoin = 'round'; e.strokeStyle = 'rgba(255,255,255,.85)';
+  e.fillStyle = e.strokeStyle; roadCut.forEach(r => { e.lineWidth = r.w + 2.4; e.stroke(r.p); }); roadEnds.forEach(p => { e.lineWidth = 2.4; e.fill(p); e.stroke(p); });
+  e.globalCompositeOperation = 'destination-out'; roadCut.forEach(r => { e.lineWidth = r.w; e.stroke(r.p); }); roadEnds.forEach(p => e.fill(p));
+  l.globalCompositeOperation = 'source-over'; l.setTransform(1, 0, 0, 1, 0, 0); l.drawImage(ec, 0, 0);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lc, 0, 0); g.restore();
+  if (withArea && areaD) { g.save(); g.clip(reachPath); const ap = new Path2D(areaD); g.setLineDash([10, 7]); g.strokeStyle = 'rgba(10,14,16,.75)'; g.lineWidth = 6; g.stroke(ap); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(ap); g.setLineDash([]); g.restore(); }
+  return { url: cv.toDataURL('image/jpeg', 0.86), w: cv.width, h: cv.height };
+}
+
+// ---- History: every change to the list or the HOA record, newest first, each one undoable ----
+
+// This browser keeps a copy of the map file and of files uploaded here (cleared by Sign out)
+const fdb = new Promise(ok => { try { const r = indexedDB.open('membership-map-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null); setTimeout(() => ok(null), 4000); } catch (e) { ok(null); } });
+const fop = async (mode, fn) => { const db = await fdb; if (!db) return null; return new Promise(ok => { try { const t = db.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => ok(q.result === undefined ? true : q.result); t.onerror = t.onabort = () => ok(null); } catch (e) { ok(null); } }); };
+const putFile = (id, f) => fop('readwrite', st => st.put({ name: f.name, type: f.type, blob: f }, id));
+const getFileLocal = id => fop('readonly', st => st.get(id));
+async function getFile(id) {
+  const f = await getFileLocal(id); if (f && f.blob) return f;
+  const e = hist.find(h => h.id === id); if (!e || !e.file) return null;
+  try { const blob = await getBlob(e); if (!blob) return null; putFile(id, new File([blob], e.file.name, { type: e.file.type || '' })); return { name: e.file.name, type: e.file.type, blob }; } catch (err) { return null; }
+}
+const delFile = id => fop('readwrite', st => st.delete(id));
+let letterId = null; // the history line whose letter is in use
+// History lives in the Sheet's Change history tab
+const histReady = Promise.resolve();
+
+let hist = [];
+let base = null, baseMore = null; // the list and the record as they were after the last saved change
+const snap = () => ({ rows: structuredClone(rows), years: [...years], extraCols: [...extraCols], srcName });
+const tcA = s => String(s || '').toLowerCase().replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
+async function storeHist() {}
+function logChange(e, file) {
+  e.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); e.at = new Date().toISOString(); if (me) e.by = me; hist.unshift(e);
+
+  if (file) { e.file = { name: file.name, size: file.size, type: file.type || '' }; putFile(e.id, file); }
+  pushEntry(e, file);
+  storeHist(); renderHist(); return e;
+}
+function recordRows(o = {}) {
+  if (!base || o.silent) { base = snap(); return; }
+  const ch = o.replace ? null : MMHist.diff(base.rows, rows, rowAddr);
+  if (ch && !ch.length) { base = snap(); return; }
+  const e = ch ? { kind: 'cells', label: o.label || MMHist.describe(ch, tcA), ch, yearsBefore: base.years } : { kind: 'list', label: o.label || 'Loaded a different list', before: base };
+  logChange(e, o.file); base = snap(); return e;
+}
+function recordMore(o = {}) {
+  if (!baseMore || o.silent) { baseMore = structuredClone(more.record); return; }
+  const d = MMHist.diffRecord(baseMore, more.record); baseMore = structuredClone(more.record);
+  if (!d.added.length && !d.removed.length) return;
+  return logChange({ kind: 'record', label: o.label || 'Changed the HOA record', ...d }, o.file);
+}
+const when = iso => { const d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+const plural = (n, w, ws) => `${n} ${n === 1 ? w : ws || w + 's'}`;
+function detailOf(e) {
+  if (e.kind === 'cells') { const s = MMHist.shown(e.ch), hs = [...new Set(s.map(c => c.k))];
+    return { sum: `${plural(hs.length, 'house')}, ${plural(s.length, 'change')}`, items: s.slice(0, 40).map(c => `${tcA(c.k)}: ${MMHist.line(c)}`).concat(s.length > 40 ? [`and ${s.length - 40} more`] : []) }; }
+  if (e.kind === 'record') { const it = r => [r.Date, r.Item || r.Type, r.Amount ? '$' + Number(r.Amount).toLocaleString() : ''].filter(Boolean).join(' · ');
+    return { sum: [e.added.length && `${plural(e.added.length, 'row')} added`, e.removed.length && `${plural(e.removed.length, 'row')} removed`].filter(Boolean).join(', '),
+      items: [...e.added.slice(0, 30).map(r => 'Added: ' + it(r)), ...e.removed.slice(0, 30).map(r => 'Removed: ' + it(r))] }; }
+  if (e.kind === 'log') return { sum: '', items: e.details ? e.details.split('; ').slice(0, 40) : [] };
+  if (e.kind === 'letter') return { sum: e.off ? 'Not in use' : (hist.find(h => h.kind === 'letter' && !h.off) === e ? 'The letter in use' : 'An earlier letter'), items: [] };
+  return { sum: e.before ? `The list before had ${plural(e.before.rows.length, 'house')}, from ${e.before.srcName}` : '', items: [] };
+}
+// Can this line be switched? (whole-list loads keep only the last few copies of the list)
+const stuck = e => e.kind === 'list' && (e.off ? !(e.after || e.aFile) : !(e.before || e.bFile));
+function renderHist() {
+  const el = $('#hist'); if (!el || el.hidden) return;
+  el.innerHTML = `<div><h2>History</h2>
+    <p class="lead">Every change made on this computer, newest first. Switch a change <b>off</b> to take it back, and <b>on</b> to put it back; the others stay as they are. <b>Delete</b> takes it back for good.</p>
+    ${hist.length ? `<ol class="hl">${hist.map(e => { const d = detailOf(e);
+      return `<li class="${e.off ? 'done' : ''}"><div><b>${esc(e.label)}</b><span class="when">${when(e.at)}${e.by ? `<span data-by="${esc(e.by)}"></span>` : ''}${d.sum ? ' · ' + esc(d.sum) : ''}${e.off ? ' · <b>Off</b>' : ''}</span>
+        ${d.items.length ? `<details><summary>Show what changed</summary><ul>${d.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+        ${e.kind === 'log' && e.fileName ? `<span class="hf"><span class="small">Original file: ${esc(e.fileName)} (kept on the computer it was uploaded on)</span></span>` : ''}
+        ${e.file ? `<span class="hf">${e.file.gone ? `<span class="small">Original file ${esc(e.file.name)} is no longer kept</span>` : downloads ? `<button class="link" data-dl="${e.id}">Download original (${esc(e.file.name)})</button>` : `<span class="small">Original: ${esc(e.file.name)}</span>`}</span>` : ''}</div>
+        <div class="hact">${e.kind === 'log' ? `<span class="tag" title="Read from the History sheet of a loaded Excel file">From the Excel file${e.status ? ' · ' + esc(e.status) : ''}</span>` : stuck(e) ? '<span class="tag" title="Only the last 6 copies of the whole list are kept">Too old to switch</span>'
+          : `<label class="sw"><input type="checkbox" data-on="${e.id}" ${e.off ? '' : 'checked'} aria-label="${e.off ? 'Off' : 'On'}: ${esc(e.label)}"><i></i><span>${e.off ? 'Off' : 'On'}</span></label>`}
+          <button class="link del" data-del="${e.id}">Delete</button></div></li>`; }).join('')}</ol>`
+      : '<p class="empty">No changes yet. Edits on the map, uploads, and loading a new list will show up here.</p>'}
+    <div class="hfoot"><span>Everything is kept: every change and every original file. It is kept in the HOA Google Sheet (Change history tab), with every original file in the Drive folder. It also goes into the Excel download as its own sheet (Change history).</span></div></div>`;
+  el.querySelectorAll('[data-on]').forEach(b => b.onchange = async () => { const ok = await setOn(b.dataset.on, b.checked); if (!ok) renderHist(); });
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delChange(b.dataset.del));
+  el.querySelectorAll('[data-by]').forEach(x => { x.textContent = ' · by ' + x.dataset.by; });
+  el.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { const f = await getFile(b.dataset.dl); if (!f) { status('That file could not be found in the HOA Drive folder.', true); return; } if (await offer(f.name, f.blob)) status(`Saved ${f.name}.`); });
+}
+// Switch one change on (put it in) or off (take it back); true when done
+async function setOn(id, on) {
+  const e = hist.find(h => h.id === id); if (!e || !e.off === on) return true;
+  if (e.kind === 'cells') {
+    if (e.ch.some(c => !rows[c.i] || rowAddr(rows[c.i]) !== c.k)) { status('A different list was loaded after this change, so it can\'t be switched on its own. Switch that load off first.', true); return false; }
+    const now = on ? 'b' : 'a', to = on ? 'a' : 'b', later = e.ch.filter(c => String(rows[c.i][c.c] ?? '') !== c[now] && c.c !== 'Updated');
+    if (later.length && await ask(`${plural(new Set(later.map(c => c.k)).size, 'house was', 'houses were')} changed again after this (for example ${esc(tcA(later[0].k))}). Switch it ${on ? 'on' : 'off'} anyway? Those later values will be replaced.`, [['yes', `Switch it ${on ? 'on' : 'off'}`], ['', 'Cancel']]) !== 'yes') return false;
+    e.ch.forEach(c => { rows[c.i][c.c] = c[to]; });
+    let ys = [...years, ...(on ? e.ch.map(c => c.c).filter(H.isYear) : [])];
+    if (!on) { const drop = years.filter(y => !(e.yearsBefore || years).includes(y) && !rows.some(r => num(r[y]) > 0)); rows.forEach(r => drop.forEach(y => delete r[y])); ys = ys.filter(y => !drop.includes(y)); }
+    setRows(rows, [...new Set(ys)], srcName, extraCols); save({ silent: true });
+  } else if (e.kind === 'list') {
+    const newer = hist.slice(0, hist.indexOf(e)).filter(h => !h.off && (h.kind === 'cells' || h.kind === 'list')).length;
+    if (newer && await ask(`This ${on ? 'puts back the list from' : 'goes back to the whole list from before'} "${esc(e.label)}". The ${plural(newer, 'later change')} to the list will be replaced too.`, [['yes', on ? 'Switch it on' : 'Switch it off'], ['', 'Cancel']]) !== 'yes') return false;
+    const tgt = await snapOf(e, on ? 'after' : 'before'); if (!tgt) { status('That copy of the list could not be found.', true); return false; }
+    const target = structuredClone(tgt); if (!on) { e.after = snap(); delete e.aFile; } else { delete e.after; delete e.aFile; }
+    setRows(target.rows, target.years, target.srcName, target.extraCols); save({ silent: true });
+  } else if (e.kind === 'record') {
+    more.record = MMHist.undoRecord(more.record, on ? { added: e.removed, removed: e.added } : e); saveMore({ silent: true }); renderBreakdown();
+  } else if (e.kind === 'letter') {
+    e.off = !on; const use = hist.find(h => h.kind === 'letter' && !h.off);
+    if (!(await useLetter(use ? use.id : null))) { e.off = on; return false; } renderMail();
+  }
+  e.off = !on; renderHist(); pushEntry(e);
+  status(on ? `Switched on: ${e.label}.` : `Switched off: ${e.label}. Switch it on again in History any time.`);
+  return true;
+}
+async function delChange(id) {
+  const e = hist.find(h => h.id === id); if (!e) return;
+  const q = `<b>Delete "${esc(e.label)}"?</b><br><br>${e.kind === 'log' ? 'This line came from an Excel file; only the line is removed.' : e.off ? 'It is already switched off.' : 'This takes the change back now.'} The line is removed from History${e.file && !e.file.gone ? ` and the original file (${esc(e.file.name)}) goes to the Google Drive trash` : ''}. <b>This can't be undone.</b>`;
+  if (await ask(q, [['yes', 'Delete for good'], ['', 'Keep it']]) !== 'yes') return;
+  if (e.kind !== 'log' && !e.off && !(await setOn(id, false))) return;
+  hist = hist.filter(h => h !== e); if (e.file) delFile(e.id); renderHist(); dropEntry(e); status('Deleted.');
+}
+
+// ---- Google: sign-in, the HOA's Google Sheet, and the Drive folder it sits in ----
+// The Sheet "HOA membership" has tabs Houses, HOA record, Change history and Settings. Next to it in the same folder:
+// Map (the private map file), Original files (every uploaded file) and History copies (whole-list copies for undo).
+// Nothing about the neighborhood is in this code: it all comes from the Sheet and the map file, after sign-in.
+const CFG = window.HOA_CONFIG || {};
+const SCOPES = 'openid email profile https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets';
+const SHEET_KEY = 'hoa-sheet-id', HINT_KEY = 'hoa-hint', TABS = { houses: 'Houses', rec: 'HOA record', hist: 'Change history', set: 'Settings' };
+const HCOLS = ['When', 'Change', 'Details', 'By', 'Status', 'Original file', 'id', 'data'];
+const G = { token: null, exp: 0, user: null, sheet: null, folder: null, set: {}, head: null, tabIds: {}, map: null, ready: false, started: false,
+  q: Promise.resolve(), busy: 0, gen: 0, quietUntil: 0, lastRec: null, lastHist: null, force: false, timer: null, resume: null };
+let shared = false, canWrite = true, applying = false, sRows = [], me = null;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const SEP = '␟', sigOf = (r, h) => h.map(c => String(r[c] ?? '')).join(SEP);
+const SH = 'https://sheets.googleapis.com/v4/spreadsheets/', DR = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
+const FOLDER = 'application/vnd.google-apps.folder', SHEETMIME = 'application/vnd.google-apps.spreadsheet';
+
+// Sign-in (Google Identity Services). The page never sees a password: Google hands it a key that lasts about an hour.
+let tokenClient = null, renewing = null;
+const gsiReady = () => new Promise(ok => { const t = () => (window.google && google.accounts && google.accounts.oauth2) ? ok() : setTimeout(t, 100); t(); });
+async function getToken(prompt) {
+  if (!CFG.clientId) throw new Error('config.js has no Google sign-in key (clientId)');
+  await gsiReady();
+  if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CFG.clientId, scope: SCOPES, callback: () => {} });
+  return new Promise((ok, no) => {
+    tokenClient.callback = r => {
+      if (r.error) return no(new Error(r.error_description || r.error));
+      if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive', 'https://www.googleapis.com/auth/spreadsheets')) return no(new Error('Google Drive and Sheets access was not allowed. Sign in again and tick every box.'));
+      G.token = r.access_token; G.exp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000; ok();
+    };
+    tokenClient.error_callback = e => no(new Error(e && e.type === 'popup_closed' ? 'The Google sign-in window was closed.' : (e && (e.message || e.type)) || 'Sign-in did not finish.'));
+    let hint = ''; try { hint = localStorage.getItem(HINT_KEY) || ''; } catch (e) {}
+    tokenClient.requestAccessToken({ prompt, login_hint: hint || undefined });
+  });
+}
+// The key ran out: try quietly, else show a "sign in again" button and wait for it
+function renew() {
+  return renewing ||= getToken('').catch(() => new Promise(ok => { G.resume = ok; syncNote('expired'); })).finally(() => { renewing = null; });
+}
+async function gfetch(url, opt = {}) {
+  for (let t = 0; ; t++) {
+    if (!G.token || Date.now() > G.exp) await renew();
+    const r = await fetch(url, { method: opt.method || 'GET', body: opt.json ? JSON.stringify(opt.json) : opt.body,
+      headers: { Authorization: 'Bearer ' + G.token, ...(opt.json ? { 'Content-Type': 'application/json' } : {}) } });
+    if (r.status === 401 && t < 1) { G.token = null; continue; }
+    if ((r.status === 429 || r.status >= 500) && t < 4) { await wait(1000 * (t + 1) + Math.random() * 600); continue; }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} const e = new Error(m || 'Google answered ' + r.status); e.status = r.status; throw e; }
+    if (opt.blob) return r.blob();
+    const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+  }
+}
+const rng = (tab, a1) => encodeURIComponent(`'${tab}'${a1 ? '!' + a1 : ''}`);
+const sValues = (tab, a1) => gfetch(`${SH}${G.sheet}/values/${rng(tab, a1)}?valueRenderOption=FORMATTED_VALUE`).then(r => (r && r.values) || []);
+const sPut = (tab, a1, values) => gfetch(`${SH}${G.sheet}/values/${rng(tab, a1)}?valueInputOption=RAW`, { method: 'PUT', json: { values } });
+const sClear = tab => gfetch(`${SH}${G.sheet}/values/${rng(tab)}:clear`, { method: 'POST', json: {} });
+const sMany = data => gfetch(`${SH}${G.sheet}/values:batchUpdate`, { method: 'POST', json: { valueInputOption: 'RAW', data: data.map(d => ({ range: `'${d.tab}'!${d.a1}`, values: d.values })) } });
+const sBatch = requests => gfetch(`${SH}${G.sheet}:batchUpdate`, { method: 'POST', json: { requests } });
+const qs = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+const dList = q => gfetch(`${DR}?q=${encodeURIComponent(q + ' and trashed = false')}&fields=files(id,name,mimeType,modifiedTime)&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true`).then(r => (r && r.files) || []);
+const dGet = (id, f) => gfetch(`${DR}/${id}?fields=${encodeURIComponent(f)}&supportsAllDrives=true`);
+const dMedia = id => gfetch(`${DR}/${id}?alt=media&supportsAllDrives=true`, { blob: true });
+const dMake = (name, mimeType, parent) => gfetch(`${DR}?fields=id&supportsAllDrives=true`, { method: 'POST', json: { name, mimeType, parents: [parent] } }).then(r => r.id);
+async function dUpload(parent, name, blob) {
+  const fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify({ name: String(name).slice(0, 200), parents: [parent] })], { type: 'application/json' }));
+  fd.append('file', blob.type ? blob : new Blob([blob], { type: 'application/octet-stream' }));
+  return (await gfetch(`${UP}?uploadType=multipart&fields=id&supportsAllDrives=true`, { method: 'POST', body: fd })).id;
+}
+const dTrash = id => gfetch(`${DR}/${id}?supportsAllDrives=true`, { method: 'PATCH', json: { trashed: true } }).catch(() => {});
+async function subFolder(name) { const f = await dList(`'${G.folder}' in parents and name = '${qs(name)}' and mimeType = '${FOLDER}'`); return f[0] ? f[0].id : dMake(name, FOLDER, G.folder); }
+async function folderOf(key, name) {
+  if (G.set[key]) return G.set[key];
+  if (!G.folder) throw new Error('the Sheet is not in a folder this Google account can open');
+  const id = await subFolder(name); await saveSettings({ [key]: id }); return id;
+}
+async function saveSettings(patch) { Object.assign(G.set, patch); await sClear(TABS.set); await sPut(TABS.set, 'A1', [['Setting', 'Value'], ...Object.entries(G.set).map(([k, v]) => [k, String(v ?? '')])]); }
+const settingsOf = aoa => Object.fromEntries(aoa.slice(1).filter(r => r[0]).map(r => [String(r[0]), r[1] == null ? '' : String(r[1])]));
+
+// Every write goes through one queue, in order, so two changes never cross
+function job(fn) {
+  G.busy++; G.gen++; syncNote('busy');
+  const p = G.q.then(fn).catch(failed).finally(() => { if (--G.busy === 0) { G.quietUntil = Date.now() + 3000; syncNote(canWrite ? 'on' : 'view'); } });
+  G.q = p; return p;
+}
+function failed(err) {
+  if (err && (err.status === 403 || err.status === 404)) { status('Google refused the change: this Google account can look at the HOA Sheet but not change it. Ask the HOA to give it edit access to the folder.', true); return; }
+  status('Could not save to the Google Sheet: ' + ((err && err.message) || 'unknown problem') + '. The change is still on this page: try again, or click Download Excel to keep a copy.', true);
+}
+function syncNote(k) {
+  const el = $('#sync'); if (!el) return;
+  const txt = { on: 'Saved in the HOA Google Sheet', view: 'View only', busy: 'Saving to the Google Sheet…', expired: 'Signed out' }[k] || '';
+  el.className = k === 'on' || k === 'view' ? 'on' : k === 'busy' ? 'busy' : '';
+  el.innerHTML = `<i class="dot"></i><span>${esc(txt)}</span>${k === 'expired' ? ' <button id="again" class="primary">Sign in again</button>' : ''}`;
+  const b = $('#again'); if (b) b.onclick = async () => { try { await getToken(''); syncNote(canWrite ? 'on' : 'view'); if (G.resume) { const r = G.resume; G.resume = null; r(); } } catch (e) { status(e.message, true); } };
+}
+const viewOnly = () => { status('You can look but not change anything. Ask the HOA to give your Google account edit access to the folder.', true); };
+
+// The list: one Sheet row per house. Changed houses are written on their own row (found by address, in case
+// someone sorted the Sheet); a new list, new columns or many changes rewrite the whole tab.
+async function pushRows() {
+  if (!G.ready || applying || !canWrite) return;
+  return job(async () => {
+    const now = rows.map(r => sigOf(r, cols));
+    if (G.head && G.head.join(SEP) === cols.join(SEP) && rows.length === sRows.length) {
+      const ch = new Set(now.map((s, i) => s !== sRows[i] ? i : -1).filter(i => i >= 0));
+      if (!ch.size) return listFrom();
+      if (ch.size <= 60) {
+        const fresh = await sValues(TABS.houses), fh = (fresh[0] || []).map(String), ai = fh.indexOf('Property Address');
+        if (ai >= 0 && fh.join(SEP) === cols.join(SEP)) {
+          const pos = new Map(); fresh.slice(1).forEach((r, j) => { const k = akey(r[ai] || ''); if (!pos.has(k)) pos.set(k, []); pos.get(k).push(j + 2); });
+          const seen = new Map(), at = [];
+          rows.forEach((r, i) => { const k = akey(rowAddr(r)), n = seen.get(k) || 0; seen.set(k, n + 1); if (ch.has(i)) at.push([i, (pos.get(k) || [])[n]]); });
+          if (at.every(a => a[1])) {
+            await sMany(at.map(([i, n]) => ({ tab: TABS.houses, a1: `A${n}`, values: [cols.map(c => String(rows[i][c] ?? ''))] })));
+            at.forEach(([i]) => { sRows[i] = now[i]; }); return listFrom();
+          }
+        }
+      }
+    }
+    await sClear(TABS.houses); await sPut(TABS.houses, 'A1', [cols, ...rows.map(r => cols.map(c => String(r[c] ?? '')))]);
+    G.head = [...cols]; sRows = now; await listFrom();
+  });
+}
+const listFrom = () => G.set['List from'] === srcName ? null : saveSettings({ 'List from': srcName });
+function pushRecord() {
+  if (!G.ready || applying || !canWrite) return;
+  return job(async () => { await sClear(TABS.rec); await sPut(TABS.rec, 'A1', [H.REC_COLS, ...more.record.map(e => H.REC_COLS.map(c => String(e[c] ?? '')))]); });
+}
+// One History line = one row of the Change history tab (newest at the top). Copies of a whole list and the
+// original files go in the Drive folder; the row keeps their ids.
+const histRow = e => { const d = detailOf(e), o = { ...e }; delete o.before; delete o.after;
+  return [stamp(e.at), e.label, e.kind === 'log' ? e.details || '' : [d.sum, ...d.items].filter(Boolean).join('; ').slice(0, 20000), e.byName || e.by || '',
+    e.kind === 'log' ? e.status || '' : e.off ? 'Off' : 'On', (e.file && e.file.name) || e.fileName || '', e.id, JSON.stringify(o)]; };
+async function histAt(id) { const ids = await sValues(TABS.hist, 'G:G'); return ids.findIndex(r => r[0] === id); }
+function pushEntry(e, file) {
+  if (!G.ready || !canWrite) return;
+  return job(async () => {
+    const day = stamp(e.at).slice(0, 10), json = o => new Blob([JSON.stringify(o)], { type: 'application/json' });
+    if (e.before && !e.bFile) e.bFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} list before - ${e.label}.json`, json(e.before));
+    if (e.after && !e.aFile) e.aFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} list switched off - ${e.label}.json`, json(e.after));
+    if (e.file && !e.file.drive && !e.file.gone) {
+      if (!file) { const f = await getFileLocal(e.id); file = f && f.blob; }
+      if (file) e.file.drive = await dUpload(await folderOf('Original files folder', 'Original files'), `${day} ${e.file.name}`, file);
+    }
+    let row = histRow(e);
+    if (row[7].length > 45000) { e.dataFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} change details - ${e.label}.json`, json(JSON.parse(row[7]))); row = histRow(e); row[7] = JSON.stringify({ id: e.id, dataFile: e.dataFile }); }
+    const n = await histAt(e.id);
+    if (n > 0) await sPut(TABS.hist, `A${n + 1}`, [row]);
+    else { await sBatch([{ insertDimension: { range: { sheetId: G.tabIds[TABS.hist], dimension: 'ROWS', startIndex: 1, endIndex: 2 }, inheritFromBefore: false } }]); await sPut(TABS.hist, 'A2', [row]); }
+  });
+}
+function dropEntry(e) {
+  if (!G.ready || !canWrite) return;
+  return job(async () => {
+    const n = await histAt(e.id);
+    if (n > 0) await sBatch([{ deleteDimension: { range: { sheetId: G.tabIds[TABS.hist], dimension: 'ROWS', startIndex: n, endIndex: n + 1 } } }]);
+    [e.bFile, e.aFile, e.dataFile, e.file && e.file.drive].filter(Boolean).forEach(dTrash);
+  });
+}
+async function getBlob(e) { return e.file && e.file.drive ? dMedia(e.file.drive) : null; }
+async function snapOf(e, w) {
+  if (e[w]) return e[w]; const id = w === 'before' ? e.bFile : e.aFile; if (!id) return null;
+  try { e[w] = JSON.parse(await (await dMedia(id)).text()); return e[w]; } catch (err) { return null; }
+}
+
+// Read the whole Sheet (one request) and show it
+async function readAll() {
+  const r = await gfetch(`${SH}${G.sheet}/values:batchGet?valueRenderOption=FORMATTED_VALUE&${[TABS.houses, TABS.rec, TABS.hist, TABS.set].map(t => 'ranges=' + rng(t)).join('&')}`);
+  const v = (r.valueRanges || []).map(x => x.values || []); return { houses: v[0] || [], rec: v[1] || [], hist: v[2] || [], set: v[3] || [] };
+}
+async function applyAll(a) {
+  G.set = settingsOf(a.set);
+  const head = (a.houses[0] || []).map(h => String(h).trim()).filter((h, i, all) => h || i < all.length - 1);
+  const body = a.houses.slice(1).filter(r => r.some(x => String(x ?? '').trim()));
+  const objs = body.map(r => Object.fromEntries(head.map((h, i) => [h, r[i] == null ? '' : String(r[i])])));
+  const sheetSigs = objs.map(o => sigOf(o, head));
+  const same = G.head && head.join(SEP) === G.head.join(SEP) && sheetSigs.length === sRows.length && sheetSigs.every((s, i) => s === sRows[i]);
+  if (!same || G.force) {
+    G.force = false; applying = true;
+    try {
+      setRows(objs, head.filter(H.isYear), G.set['List from'] || srcName, head.filter(c => c && !H.isYear(c) && !H.BASE.includes(c) && !H.TAIL.includes(c)));
+      G.head = head.length ? head : [...cols]; sRows = head.length ? sheetSigs : []; base = snap();
+      if (sel != null && !(document.activeElement && document.activeElement.closest('#detail'))) try { detail(sel); } catch (e) {}
+    } finally { applying = false; }
+  }
+  const rec = a.rec.length > 1 ? H.parseRecord(a.rec) : [], rk = JSON.stringify(rec);
+  if (rk !== G.lastRec) { G.lastRec = rk; if (rk !== JSON.stringify(more.record)) { more.record = rec; baseMore = structuredClone(rec); renderBreakdown(); } }
+  await applyHist(a.hist);
+}
+async function applyHist(aoa) {
+  const key = JSON.stringify(aoa); if (key === G.lastHist) return; G.lastHist = key;
+  const old = new Map(hist.map(h => [h.id, h])), list = [];
+  for (const r of aoa.slice(1)) {
+    if (!r[6]) continue; let x; try { x = JSON.parse(r[7] || '{}'); } catch (e) { continue; }
+    if (x.dataFile && !x.kind) { const o = old.get(x.id); if (o && o.kind) x = { ...o, ...x, before: undefined, after: undefined }; else { try { x = { ...JSON.parse(await (await dMedia(x.dataFile)).text()), dataFile: x.dataFile }; } catch (e) { continue; } } }
+    const o = old.get(x.id); if (o) { if (o.before && x.bFile) x.before = o.before; if (o.after && x.aFile) x.after = o.after; }
+    if (x.before === undefined) delete x.before; if (x.after === undefined) delete x.after;
+    list.push(x);
+  }
+  hist = list.sort((a, b) => b.at.localeCompare(a.at)); renderHist(); renderBreakdown();
+  const L = hist.find(h => h.kind === 'letter' && !h.off), want = L ? L.id : null;
+  if (want !== letterId && (await useLetter(want))) renderMail();
+}
+// Every 15 seconds (only while the page is on screen), pick up what others changed
+async function poll() {
+  if (!G.ready || document.hidden || G.busy || Date.now() < G.quietUntil) return;
+  const gen = G.gen;
+  try { const a = await readAll(); if (G.busy || gen !== G.gen || Date.now() < G.quietUntil) return; await applyAll(a); }
+  catch (e) { if (e.status === 403 || e.status === 404) { G.ready = false; gate('denied', e.message); } }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+// Open the Sheet: who may change it, which folder it is in, and its tabs
+async function openSheet(id) {
+  G.sheet = id;
+  const f = await dGet(id, 'id,name,mimeType,parents,capabilities(canEdit)');
+  if (f.mimeType !== SHEETMIME) throw new Error('That link is not a Google Sheet.');
+  G.folder = (f.parents || [])[0] || null; canWrite = !!(f.capabilities && f.capabilities.canEdit);
+  const meta = await gfetch(`${SH}${id}?fields=${encodeURIComponent('sheets.properties(sheetId,title)')}`);
+  G.tabIds = {}; meta.sheets.forEach(s => { G.tabIds[s.properties.title] = s.properties.sheetId; });
+  if (!(TABS.houses in G.tabIds) || !(TABS.set in G.tabIds) || !(TABS.hist in G.tabIds)) throw new Error('That Sheet is not an HOA membership Sheet. Paste the link to the HOA folder instead, and the page will set it up.');
+  try { localStorage.setItem(SHEET_KEY, id); } catch (e) {}
+}
+// First time: make the Sheet and its folders inside the HOA's Drive folder (or find the ones already there)
+async function setupFolder(folderId) {
+  G.folder = folderId;
+  const have = (await dList(`'${folderId}' in parents and mimeType = '${SHEETMIME}' and name = 'HOA membership'`))[0];
+  if (have) return have.id;
+  const id = await dMake('HOA membership', SHEETMIME, folderId); G.sheet = id;
+  const meta = await gfetch(`${SH}${id}?fields=${encodeURIComponent('sheets.properties(sheetId)')}`), first = meta.sheets[0].properties.sheetId, frozen = { frozenRowCount: 1 };
+  await sBatch([{ updateSheetProperties: { properties: { sheetId: first, title: TABS.houses, gridProperties: frozen }, fields: 'title,gridProperties.frozenRowCount' } },
+    ...[TABS.rec, TABS.hist, TABS.set].map(title => ({ addSheet: { properties: { title, gridProperties: frozen } } }))]);
+  await sPut(TABS.rec, 'A1', [H.REC_COLS]); await sPut(TABS.hist, 'A1', [HCOLS]);
+  G.set = {};
+  await saveSettings({ 'About': 'Used by the HOA membership map page. Please leave this tab as it is.', 'List from': '', 'Map file': '',
+    'Map folder': await subFolder('Map'), 'Original files folder': await subFolder('Original files'), 'History copies folder': await subFolder('History copies') });
+  return id;
+}
+// The private map file (map, photos, addresses, logo, the neighborhood's name), kept in this browser between visits
+async function loadMap() {
+  const id = G.set['Map file'], m = await dGet(id, 'modifiedTime'), key = 'map:' + id + ':' + m.modifiedTime;
+  let txt = await fop('readonly', st => st.get(key));
+  if (typeof txt !== 'string') { txt = await (await dMedia(id)).text(); await fop('readwrite', st => st.put(txt, key)); }
+  return JSON.parse(txt);
+}
+function showPlace() {
+  const P = window.PLACE; $('#pName').textContent = (P.name || 'HOA') + ' membership'; $('#pSub').textContent = P.sub || '';
+  if (P.logo) { $('#logo').src = P.logo; $('#logo').hidden = false; }
+  $('#credit').textContent = P.credits || ''; document.title = (P.name || 'HOA') + ' membership';
+}
+
+// The sign-in screen
+function gate(step, msg) {
+  const g = $('#gate'), b = $('#gBody'); g.hidden = false;
+  const who = G.user ? `<p class="small">Signed in as <b>${esc(G.user.email || G.user.name || '')}</b>. <button class="link" id="gOther">Use a different Google account</button></p>` : '';
+  const err = msg ? `<p class="gerr">${esc(msg)}</p>` : '';
+  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="primary">Sign in with Google</button><p class="small"><a href="privacy.html">Privacy</a></p>`;
+  else if (step === 'connect') b.innerHTML = `${who}<p>Paste the link to the HOA's <b>Google Drive folder</b> (to set it up the first time) or to the HOA's <b>Google Sheet</b>.</p>${err}
+    <input id="gLink" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"><button id="gGo" class="primary">Open</button>`;
+  else if (step === 'map') b.innerHTML = `${who}<p>One more step, only once: add the HOA's <b>map file</b> (it ends in <b>-map.json</b>). It goes in the folder's Map folder, so only people with access can see the map.</p>${err}
+    <label class="btn primary">Choose the map file<input id="gMap" type="file" accept=".json,application/json" hidden></label>`;
+  else if (step === 'nomap') b.innerHTML = `${who}<p>The HOA has not added its map file yet. Ask whoever set up the folder to open this page once and add it.</p>`;
+  else if (step === 'denied') b.innerHTML = `${who}<p class="gerr"><b>Access denied.</b> This Google account can't open the HOA's Sheet.</p><p>Ask the HOA to share its Google Drive folder with this account, or sign in with the account they shared it with.</p>
+    ${msg ? `<p class="small">Google said: ${esc(msg)}</p>` : ''}<button id="gRetry" class="primary">Try again</button> <button id="gNew">Use a different Sheet or folder</button>`;
+  else b.innerHTML = `${who}<p>${esc(msg || 'Loading…')}</p>`;
+  const on = (id, f) => { const x = $('#' + id); if (x) x.onclick = f; };
+  on('gIn', async () => { try { await getToken(''); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gOther', async () => { try { G.user = null; try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gRetry', () => connect(G.sheet));
+  on('gNew', () => { try { localStorage.removeItem(SHEET_KEY); } catch (e) {} history.replaceState(null, '', location.pathname); gate('connect'); });
+  on('gGo', async () => {
+    const v = $('#gLink').value.trim(), f = v.match(/\/folders\/([\w-]{10,})/) || v.match(/[?&]folder=([\w-]{10,})/), s = v.match(/\/spreadsheets\/d\/([\w-]{10,})/) || v.match(/[?&]sheet=([\w-]{10,})/) || v.match(/^([\w-]{25,})$/);
+    if (f) { gate('wait', 'Setting up the folder…'); try { await connect(await setupFolder(f[1])); } catch (e) { if (e.status === 403 || e.status === 404) gate('denied', e.message); else gate('connect', 'Could not set up that folder: ' + e.message); } }
+    else if (s) connect(s[1]); else gate('connect', 'That does not look like a Google Drive folder or Google Sheet link.');
+  });
+  const mi = $('#gMap'); if (mi) mi.onchange = async () => {
+    const file = mi.files[0]; if (!file) return; gate('wait', 'Adding the map file…');
+    try { const j = JSON.parse(await file.text()); if (!j.houses || !j.tiles) throw new Error('that file is not a map file');
+      const id = await dUpload(await folderOf('Map folder', 'Map'), file.name, file); await saveSettings({ 'Map file': id }); await connect(G.sheet); }
+    catch (e) { gate('map', 'Could not add it: ' + e.message); }
+  };
+}
+async function afterSignIn() {
+  gate('wait', 'Signing in…');
+  G.user = await gfetch('https://www.googleapis.com/oauth2/v3/userinfo'); me = G.user.name || G.user.email; try { localStorage.setItem(HINT_KEY, G.user.email || ''); } catch (e) {}
+  const folder = new URLSearchParams(location.search).get('folder');
+  if (folder) { gate('wait', 'Setting up the folder…'); try { const sid = await setupFolder(folder); history.replaceState(null, '', location.pathname + '?sheet=' + sid); return connect(sid); } catch (e) { return (e.status === 403 || e.status === 404) ? gate('denied', e.message) : gate('connect', 'Could not set up that folder: ' + e.message); } }
+  let id = new URLSearchParams(location.search).get('sheet'); if (!id) try { id = localStorage.getItem(SHEET_KEY); } catch (e) {}
+  if (!id) id = CFG.sheetId || '';
+  if (!id) return gate('connect');
+  return connect(id);
+}
+async function connect(id) {
+  gate('wait', 'Opening the HOA Sheet…');
+  let a;
+  try { await openSheet(id); a = await readAll(); }
+  catch (e) { if (e.status === 403 || e.status === 404) return gate('denied', e.message); return gate('connect', e.message); }
+  G.set = settingsOf(a.set);
+  if (!G.set['Map file']) return gate(canWrite ? 'map' : 'nomap');
+  gate('wait', 'Loading the map…');
+  try { G.map = await loadMap(); } catch (e) { return gate(canWrite ? 'map' : 'nomap', 'The map file could not be opened: ' + e.message); }
+  Object.assign(window.PLACE, G.map.place || {}); showPlace();
+  if (!G.started) { G.started = true; await start(); }
+  G.ready = true; shared = true;
+  await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
+  $('#gate').hidden = true; showTab(); syncNote(canWrite ? 'on' : 'view');
+  ['signOut', 'boardLink', 'saveX'].forEach(x => { $('#' + x).hidden = false; });
+  status(!rows.length ? (canWrite ? 'The Sheet has no house list yet. Click Load Excel file (or drop the HOA\'s Excel list on the page) to start.' : 'The HOA Sheet has no house list yet.')
+    : canWrite ? 'Showing the HOA Google Sheet. Changes save to it for everyone.' : 'Showing the HOA Google Sheet (view only).');
+  if (!G.timer) G.timer = setInterval(poll, 15000);
+}
+$('#signOut').onclick = async () => {
+  try { if (G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
+  try { [HINT_KEY, SHEET_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  await fop('readwrite', st => st.clear()); location.href = location.pathname;
+};
+$('#boardLink').onclick = async () => {
+  const link = location.origin + location.pathname + '?sheet=' + G.sheet;
+  try { await navigator.clipboard.writeText(link); status('Link copied. It opens this Sheet for anyone the folder is shared with; everyone else sees "access denied".'); }
+  catch (e) { status('Link for the board: ' + link); }
+};
+
+// History as rows for the Excel file, and back again
+const stamp = iso => { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+function histRows() {
+  return hist.map(e => { const d = detailOf(e);
+    return { When: stamp(e.at), Change: e.label, Details: e.kind === 'log' ? e.details || '' : [d.sum, ...d.items].filter(Boolean).join('; ').slice(0, 32000),
+      Status: e.kind === 'log' ? e.status || '' : e.off ? 'Off' : 'On', 'Original file': (e.file && e.file.name) || e.fileName || '' }; });
+}
+function mergeHist(aoa, from) {
+  const head = (aoa[0] || []).map(h => String(h).trim().toLowerCase()), col = n => head.indexOf(n.toLowerCase());
+  const [iW, iC, iD, iS, iF] = ['When', 'Change', 'Details', 'Status', 'Original file'].map(col); if (iW < 0 || iC < 0) return;
+  const have = new Set(hist.map(e => stamp(e.at) + '|' + e.label)); let added = 0;
+  aoa.slice(1).forEach(r => { const w = String(r[iW] || '').trim(), c = String(r[iC] || '').trim(); if (!w || !c || have.has(w + '|' + c)) return;
+    const t = Date.parse(w.replace(' ', 'T')); have.add(w + '|' + c); added++;
+    hist.push({ kind: 'log', by: me || undefined, id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: isNaN(t) ? new Date().toISOString() : new Date(t).toISOString(), label: c, details: iD >= 0 ? String(r[iD] || '') : '', status: iS >= 0 ? String(r[iS] || '') : '', fileName: iF >= 0 ? String(r[iF] || '') : '', from }); });
+  if (added) { hist.sort((a, b) => b.at.localeCompare(a.at)); renderHist(); hist.filter(h => h.kind === 'log' && h.from === from).forEach(h => pushEntry(h)); }
+}
+// Put the letter from a history line in use (null: no letter)
+async function useLetter(id) {
+  if (!id) { mailState.tpl = null; letterId = null; return true; }
+  const f = await getFile(id); if (!f) { status('That letter could not be found in the HOA Drive folder.', true); return false; }
+  try { await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await f.blob.arrayBuffer(), f.name); letterId = id; return true; } catch (err) { status('Could not read that letter: ' + err.message, true); return false; }
+}
+// Tabs: Map and Breakdown
+const latestYear = () => years.find(x => rows.some(q => num(q[x]) > 0)) || years[0];
+const ctx = () => ({ rows, D, years, akey, rowAddr, num, nameOf: H.envelope, extra: more, letter: mailState.tpl && mailState.tpl.name, upload: uploadMore, template: templateMore, clearExtra: clearMore, openMail, pdf: downloads ? makePdf : null });
+function openMail(group) { if (group) mailState.group = group; if (mailState.out) mailState.out.clear(); location.hash = 'mail'; showTab(); $('#mail').scrollTop = 0; }
+// uploads in the Breakdown tab: older years' dues, the mailings and events record, the budget
+async function sheetRows(file, want) {
+  await lib(XLSX_URL);
+  // CSV stays as typed; in Excel files dates come out as 2026-03-15
+  const wb = /\.csv$/i.test(file.name) ? XLSX.read(await file.text(), { type: 'string', raw: true }) : XLSX.read(await file.arrayBuffer(), { cellDates: true });
+  const n = wb.SheetNames.find(x => want.test(x)) || wb.SheetNames[0];
+  return XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false, dateNF: 'yyyy-mm-dd' });
+}
+async function uploadMore(kind, file) {
+  status('Reading ' + file.name + '…');
+  try {
+    if (kind === 'letter') {
+      await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await file.arrayBuffer(), file.name);
+      { const e = logChange({ kind: 'letter', label: `Uploaded the author's letter ${file.name}` }, file); letterId = e.id; }
+      status(`Letter "${file.name}" is ready in the Mailings tab. Pick who gets it there.`); renderMail();
+    } else if (kind === 'record') {
+      const got = H.parseRecord(await sheetRows(file, /record|budget|money|event|mail/i)), key = e => [e.Date, e.Item, e.Type, e.Amount].join('|'), seen = new Set(more.record.map(key));
+      const add = got.filter(e => !seen.has(key(e))); more.record = [...more.record, ...add].sort((a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0));
+      saveMore({ label: `Uploaded the HOA record ${file.name}`, file }); status(`Added ${add.length} row${add.length === 1 ? '' : 's'} from ${file.name}${got.length > add.length ? ` (${got.length - add.length} already there)` : ''}. Download Excel to keep them in the file.`);
+    } else {
+      const got = H.readSheet(await sheetRows(file, /houses|dues|member|list/i), akey);
+      if (!got.years.length) throw new Error('No year columns found. Name the dues columns by year, like 2023');
+      let filled = 0, notOn = 0; const touched = new Set();
+      got.rows.forEach(o => { const mine = byKey.get(akey(rowAddr(o))) || byKey.get([...byKey.keys()].find(k => loose(k) === loose(akey(rowAddr(o)))));
+        if (!mine) { if (got.years.some(y => num(o[y]) > 0)) notOn++; return; }
+        got.years.forEach(y => { if (num(o[y]) > 0 && !(mine.reduce((a, r) => a + num(r[y]), 0) > 0)) { mine[0][y] = String(num(o[y])); filled++; touched.add(y); } }); });
+      setRows(rows, [...years, ...got.years], srcName, extraCols); save({ label: `Added older years (${got.years.slice().sort().join(', ')}) from ${file.name}`, file });
+      status(`${file.name}: added ${filled} payment${filled === 1 ? '' : 's'} for ${got.years.slice().sort().join(', ')}. Amounts already in your list were kept.${notOn ? ` ${notOn} paying house${notOn === 1 ? ' in that file is not on the map and was' : 's in that file are not on the map and were'} skipped.` : ''}`, notOn > 0);
+    }
+    renderBreakdown();
+  } catch (err) { status('Could not read that file: ' + err.message, true); }
+}
+async function templateMore(kind) {
+  try {
+    await lib(XLSX_URL);
+    const head = H.REC_COLS, ex = [['2026-03-15', 'Spring dues letter', 'Letter', '120', 'Everyone', '356', 'Printing and postage'], ['2026-04-30', 'Dues collected', 'Dues', '12555', '', '', ''],
+      ['2026-05-20', 'Entrance flowers', 'Expense', '1800', '', '', ''], ['2026-06-20', 'Summer picnic', 'Event', '450', 'Everyone', '', 'About 60 came'], ['2026-09-10', 'Welcome letters', 'Letter', '', 'New owners', '6', '']];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...ex]), 'HOA record');
+    await offer('hoa-record-template.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+  } catch (err) { status('Could not build the template: ' + err.message, true); }
+}
+async function clearMore(kind) { if (await ask('Remove the HOA record from this page? You can switch this off in History to get it back.', [['yes', 'Remove it'], ['', 'Keep it']]) !== 'yes') return; more[kind] = []; saveMore({ label: 'Removed the HOA record' }); renderBreakdown(); status('Removed. Switch it off in History to get it back.'); }
+const bdState = { Y: null, src: '' };
+function renderBreakdown() {
+  if ($('#bd').hidden || !D) return;
+  if (!bdState.Y || !years.includes(bdState.Y)) bdState.Y = latestYear();
+  bdState.src = srcName + (dirty ? ' with edits made on the map' : '');
+  try { MMBreakdown.render($('#bd'), ctx(), bdState); } catch (err) { $('#bd').textContent = 'The breakdown could not be worked out: ' + err.message; }
+  $('#bd').querySelectorAll('[data-up]').forEach(i => dropOn(i.closest('.up') || i.parentElement, f => uploadMore(i.dataset.up, f)));
+}
+const mailState = {};
+function renderMail() {
+  if ($('#mail').hidden || !D) return;
+  const ctxM = { ...ctx(), latestYear, lib, offer, today, status, save, ensureCol: c => { if (!cols.includes(c)) cols.push(c); } };
+  try { const y = $('#mail').scrollTop; MMMail.render($('#mail'), ctxM, mailState); $('#mail').scrollTop = y; } catch (err) { $('#mail').textContent = 'The mailings page could not be built: ' + err.message; }
+  const t = $('#mTpl'); if (t) dropOn(t.closest('section, .card, .mcard, fieldset') || t.closest('.mrow').parentElement, f => uploadMore('letter', f));
+}
+function showTab() {
+  const t = { '#breakdown': 'breakdown', '#mail': 'mail', '#hist': 'hist' }[location.hash] || 'map';
+  $('#bd').hidden = t !== 'breakdown'; $('#mail').hidden = t !== 'mail'; $('#hist').hidden = t !== 'hist'; document.querySelector('main').hidden = t !== 'map';
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
+  if (t === 'breakdown') renderBreakdown(); if (t === 'mail') renderMail(); if (t === 'hist') renderHist();
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; location.hash = b.dataset.t; showTab(); });
+addEventListener('hashchange', showTab);
+
+// ---- Real lot lines ----
+// D.lots (house key -> outline) holds each house's real lot from the township GIS, built by scratch/parcels.py.
+// A house with a lot there shows exactly that shape, minus the streets; any house without one keeps the computed shape.
+const SVGNS = 'http://www.w3.org/2000/svg';
+let lots = {};
+const polyD = p => 'M' + p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L') + 'Z';
+const okPoly = p => Array.isArray(p) && p.length >= 3 && p.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite));
+const lotPoly = h => lots[h.k];
+function loadLots() {
+  const keys = new Set(D.houses.map(h => h.k)); lots = {};
+  Object.entries(D.lots || {}).forEach(([k, p]) => { if (keys.has(k) && okPoly(p)) lots[k] = p; });
+}
+function showLot(i) {
+  const h = D.houses[i], poly = lotPoly(h), d = poly ? polyD(poly) : h.autoD;
+  h.el.setAttribute('d', d); h.path = new Path2D(d);
+  (poly ? $('#lotsfix') : $('#lots')).appendChild(h.el);
+  if (poly) ['#fixcut', '#fixwhite', '#edgeclip'].forEach((s, n) => { const x = $(s).appendChild(document.createElementNS(SVGNS, 'path')); x.setAttribute('d', d); if (n < 2) x.setAttribute('fill', n ? '#fff' : '#000'); });
+}
+
+// ---- Photo / Map views ----
+// Photo: the aerial photo (square edges, as the user chose).
+// Map: a drawn map in the HOA colours (gold streets), light or dark with the device; everything comes from the private map file.
+const BASEF = [-500, -500, 3050, 3050]; // x, y, width, height of the drawn map (matches scratch/mapbase.py)
+// A greyscale mask picture: white in the middle, softly black toward the frame's edges; optionally kept white around the HOA lots.
+function fadeMask(id, x0, y0, w, h, band, pad) {
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  const im = g.createImageData(N, N), sx = w / N, sy = h / N, ss = t => t * t * (3 - 2 * t);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const ax = Math.min((i + .5) * sx, (N - i - .5) * sx), ay = Math.min((j + .5) * sy, (N - j - .5) * sy), rc = band * 1.4; // rounded corners
+    const d = ax < rc && ay < rc ? rc - Math.hypot(rc - ax, rc - ay) : Math.min(ax, ay);
+    const v = Math.round(255 * ss(Math.min(Math.max((d - band * .1) / band, 0), 1))), o = (j * N + i) * 4;
+    im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  if (pad) {
+    g.setTransform(N / w, 0, 0, N / h, -x0 * N / w, -y0 * N / h); g.globalCompositeOperation = 'lighten'; g.lineJoin = 'round';
+    const all = new Path2D(); D.houses.forEach(hh => all.addPath(hh.path));
+    for (let k = 10; k >= 0; k--) { const s = pad * k / 10, v = Math.round(255 * ss(1 - k / 10)); g.strokeStyle = g.fillStyle = `rgb(${v},${v},${v})`; g.lineWidth = 2 * s; if (s) g.stroke(all); else g.fill(all); }
+  }
+  const m = $(id); [['x', x0], ['y', y0], ['width', w], ['height', h]].forEach(([a, v]) => m.setAttribute(a, v));
+  m.innerHTML = `<image href="${cv.toDataURL('image/png')}" x="${x0}" y="${y0}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
+}
+const line = p => 'M' + p.map(q => q[0] + ',' + q[1]).join('L');
+const flatD = a => { let s = 'M'; for (let i = 0; i < a.length; i += 2) s += (i ? 'L' : '') + a[i] + ',' + a[i + 1]; return s + 'Z'; };
+function buildBase(roads, ends) {
+  const B = D.base || { lots: [], bld: [] }, main = roads.filter(r => r.w !== 'service'), wid = r => r.w === 'tertiary' ? 12 : 9;
+  $('#base').innerHTML =
+    `<path class="wat" d="${D.water.map(w => line(w) + 'Z').join('')}"/>` +
+    `<path class="nlot" d="${B.lots.map(flatD).join('')}"/>` +
+    `<path class="nbld" d="${B.bld.map(flatD).join('')}"/>` +
+    `<path class="svc" d="${roads.filter(r => r.w === 'service').map(r => line(r.p)).join('')}"/>` +
+    [12, 9].map(w => `<path class="st" stroke-width="${w}" d="${main.filter(r => wid(r) === w).map(r => line(r.p)).join('')}"/>`).join('') +
+    ends.map(e => `<circle class="stend" cx="${e[0]}" cy="${e[1]}" r="13"/>`).join('');
+}
+// Street names: join each street's pieces into long runs (going straight on at junctions), then lay the name along the run.
+let names = [], namesS = 0;
+function buildNames(roads) {
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 3;
+  const dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const turn = (a, b) => { let t = Math.abs(a - b) % (2 * Math.PI); return t > Math.PI ? 2 * Math.PI - t : t; };
+  const by = {};
+  roads.forEach(r => { if (r.n && r.w !== 'service' && r.p.length > 1) (by[r.n] ||= []).push(r.p.slice()); });
+  const runs = [];
+  Object.entries(by).forEach(([n, ps]) => {
+    while (ps.length) {
+      let run = ps.shift();
+      for (let grew = true; grew;) {
+        grew = false; let best = null;
+        const e = run[run.length - 1], de = dir(run[run.length - 2], e);
+        ps.forEach((p, i) => {
+          const q = near(e, p[0]) ? p : near(e, p[p.length - 1]) ? p.slice().reverse() : null; if (!q) return;
+          const t = turn(de, dir(q[0], q[1])); if (t < 1.1 && (!best || t < best.t)) best = { i, q, t };
+        });
+        if (best) { run = run.concat(best.q.slice(1)); ps.splice(best.i, 1); grew = true; continue; }
+        const s = run[0], ds = dir(run[1], s);
+        ps.forEach((p, i) => {
+          const q = near(s, p[p.length - 1]) ? p : near(s, p[0]) ? p.slice().reverse() : null; if (!q) return;
+          const t = turn(ds, dir(q[q.length - 1], q[q.length - 2])); if (t < 1.1 && (!best || t < best.t)) best = { i, q, t };
+        });
+        if (best) { run = best.q.concat(run.slice(1)); ps.splice(best.i, 1); grew = true; }
+      }
+      // keep only the parts inside the drawn map
+      let part = [];
+      const inF = q => q[0] > -380 && q[1] > -380 && q[0] < 2430 && q[1] < 2430;
+      run.concat([[NaN, NaN]]).forEach(q => { if (inF(q)) part.push(q); else { if (part.length > 1) runs.push({ n, p: part }); part = []; } });
+    }
+  });
+  const lens = p => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; };
+  const cut = (p, c, a, b) => { // the piece of polyline p between distances a and b
+    const at = d => { let i = 1; while (i < c.length - 1 && c[i] < d) i++; const t = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; };
+    return [at(a), ...p.filter((q, i) => c[i] > a && c[i] < b), at(b)];
+  };
+  let defs = '', txt = '';
+  names = [];
+  runs.forEach(r => {
+    const c = lens(r.p), L = c[c.length - 1]; if (L < 60) return;
+    const n = Math.max(1, Math.min(4, Math.floor(L / 750)));
+    // how far the street runs on from distance m (dirn +1 or -1) before it bends too sharply for a name
+    const hd = r.p.slice(1).map((q, i) => dir(r.p[i], q)), vt = i => i > 0 && i < r.p.length - 1 ? turn(hd[i - 1], hd[i]) : 0;
+    const reach = (m, dirn) => {
+      let i = dirn > 0 ? c.findIndex(v => v > m) : c.length - 1 - [...c].reverse().findIndex(v => v < m), acc = 0;
+      for (; i > 0 && i < c.length - 1; i += dirn) { if (Math.abs(c[i] - m) > 260) return m + dirn * 260; acc += vt(i); if (acc > .7) return c[i]; }
+      return dirn > 0 ? Math.min(L, m + 260) : Math.max(0, m - 260);
+    };
+    for (let k = 0; k < n; k++) {
+      let best = null; // the straightest place in this stretch of the street
+      for (let m = L * k / n + 10; m < L * (k + 1) / n - 10; m += 12) { const h = Math.min(m - reach(m, -1), reach(m, 1) - m); if (!best || h > best.h + 1) best = { m, h }; }
+      if (!best || best.h < 25) continue;
+      const m = best.m;
+      let q = cut(r.p, c, m - best.h, m + best.h);
+      // read left to right (bottom to top when upright): judge by the middle of the piece, where the name sits
+      const mq = cut(r.p, c, Math.max(0, m - 90), Math.min(L, m + 90)), dx = mq[mq.length - 1][0] - mq[0][0], dy = mq[mq.length - 1][1] - mq[0][1];
+      if (dx < -Math.abs(dy) * .08 || (Math.abs(dx) <= Math.abs(dy) * .08 && dy > 0)) q = q.reverse();
+      const id = 'nm' + names.length, ql = lens(q);
+      defs += `<path id="${id}" d="${line(q.map(v => [v[0].toFixed(1), v[1].toFixed(1)]))}"/>`;
+      txt += `<text dy="0.35em"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(r.n)}</textPath></text>`;
+      names.push({ len: ql[ql.length - 1], w: textW(r.n) });
+    }
+  });
+  $('#names').innerHTML = `<defs>${defs}</defs>${txt}`;
+  [...$('#names').querySelectorAll('text')].forEach((el, i) => names[i].el = el);
+  namesS = 0; fitNames();
+}
+const textW = (() => { const g = document.createElement('canvas').getContext('2d'); g.font = '600 100px "Public Sans", system-ui, sans-serif';
+  return t => g.measureText(t).width / 100 + t.length * .03; })(); // width of a name at font size 1
+// Names keep the same size on screen at every zoom; a name shows only where its street piece is long enough to hold it.
+function fitNames() {
+  if (!names.length || !$('#mapwrap').classList.contains('drawn')) return;
+  const s = scale(); if (Math.abs(s - namesS) < 1e-6) return; namesS = s;
+  const fs = 12.5 * s, g = $('#names'); g.style.fontSize = fs + 'px'; g.style.strokeWidth = (3.4 * s) + 'px';
+  names.forEach(n => { n.el.style.display = (n.w + .6) * fs < n.len ? '' : 'none'; });
+}
+// For-sale tags keep the same size on screen at every zoom
+let saleS = 0;
+function fitSale() { const s = scale(); if (Math.abs(s - saleS) < 1e-6) return; saleS = s; document.querySelectorAll('#salemk .sk').forEach(g => g.setAttribute('transform', `scale(${s})`)); }
+const VIEWKEY = 'membership-map-view';
+function setView(v, keep) {
+  v = v === 'map' ? 'map' : 'photo';
+  $('#mapwrap').classList.toggle('drawn', v === 'map');
+  document.querySelectorAll('#view button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  svg.setAttribute('aria-label', (v === 'map' ? 'Drawn map' : 'Aerial map') + ' of the neighborhood with lots shaded by membership');
+  if (keep) try { localStorage.setItem(VIEWKEY, v); } catch (e) {}
+  namesS = 0; fitNames();
+}
+$('#view').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v, true); });
+
+let reachPath, roadCut = [], roadEnds = [], nearArea = null, lotBand = 72;
+async function start() {
+  D = G.map;
+  const NS = 'http://www.w3.org/2000/svg';
+  $('#tiles').innerHTML = D.tiles.map(t => `<image href="${esc(t.f)}" x="${t.x}" y="${t.y}" width="${D.tile + .6}" height="${D.tile + .6}"/>`).join('');
+  const seeds = [...D.houses.map(h => h.c), ...D.others];
+  const vor = d3.Delaunay.from(seeds).voronoi([0, 0, D.w, D.h]); vorG = vor;
+  const R = 85, R2 = 50, BAND = 72; lotBand = BAND;
+  nearArea = new Path2D(); seeds.forEach(c => { nearArea.moveTo(c[0] + R2, c[1]); nearArea.arc(c[0], c[1], R2, 0, Math.PI * 2); });
+  $('#reach').innerHTML = seeds.map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${R}"/>`).join('');
+  reachPath = new Path2D(); seeds.forEach(c => { reachPath.moveTo(c[0] + R, c[1]); reachPath.arc(c[0], c[1], R, 0, Math.PI * 2); });
+  const g = $('#lots');
+  D.houses.forEach((h, i) => {
+    const poly = vor.cellPolygon(i); const d = 'M' + poly.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+    h.path = new Path2D(d); h.autoD = d;
+    const el = document.createElementNS(NS, 'path'); el.setAttribute('d', d); el.dataset.i = i; g.appendChild(el); h.el = el;
+  });
+  $('#blds').innerHTML = D.houses.filter(h => h.p).map(h => `<path class="bld" d="M${h.p.join('L')}Z"/>`).join('');
+  const RW = r => r.w === 'service' ? 8 : 15, CR = 19;
+  const ends = [];
+  D.roads.forEach((r, i) => { if (r.w === 'service') return; [r.p[0], r.p[r.p.length - 1]].forEach(e => {
+    if (e[0] < 6 || e[1] < 6 || e[0] > D.w - 6 || e[1] > D.h - 6) return;
+    const joined = D.roads.some((o, j) => o.p.some((q, qi) => (j !== i || (qi !== 0 && qi !== o.p.length - 1)) && Math.hypot(q[0] - e[0], q[1] - e[1]) < 3));
+    if (!joined) ends.push(e); }); });
+  const circ = (r, c) => ends.map(e => `<circle cx="${e[0]}" cy="${e[1]}" r="${r}" fill="${c}"/>`).join('');
+  // Streets are stored as a few straight pieces; round the corners into many short segments so curves follow the road.
+  const smooth = (p, n = 3) => { for (let k = 0; k < n; k++) { if (p.length < 3) break; const o = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); }
+    o.push(p[p.length - 1]); p = o; } return p.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]); };
+  D.roads.forEach(r => { r.p = smooth(r.p); });
+  const allRoads = D.roads.slice(); // the drawn map also shows driveways and private drives
+  D.roads = D.roads.filter(r => r.w !== 'service'); // driveways and private drives belong to the lot, not cut out like streets
+  const rm = $('#roadmask'); rm.setAttribute('x', 0); rm.setAttribute('y', 0); rm.setAttribute('width', D.w); rm.setAttribute('height', D.h);
+  const cutHTML = D.roads.map(r => `<path d="M${r.p.join('L')}" fill="none" stroke="#000" stroke-width="${RW(r)}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + circ(CR, '#000');
+  // #fixcut (last, black) hides computed lots wherever a drawn lot is
+  rm.innerHTML = seeds.map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${R2}" fill="#fff"/>`).join('') + D.roads.filter(r => r.w !== 'service').map(r => `<path d="M${r.p.join('L')}" fill="none" stroke="#fff" stroke-width="${BAND}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + cutHTML + '<g id="fixcut"></g>';
+  // Drawn lots show their whole shape, with streets and turning circles cut out the same way
+  const fm = $('#fixmask'); ['x', 'y'].forEach(a => fm.setAttribute(a, 0)); fm.setAttribute('width', D.w); fm.setAttribute('height', D.h);
+  fm.innerHTML = '<g id="fixwhite"></g>' + cutHTML;
+  $('#edgeclip').innerHTML = $('#reach').innerHTML;
+  roadCut = D.roads.map(r => ({ p: new Path2D('M' + r.p.join('L')), w: RW(r) }));
+  roadEnds = ends.map(e => { const p = new Path2D(); p.arc(e[0], e[1], CR, 0, Math.PI * 2); return p; });
+  const re = $('#roadedge'); ['x', 'y'].forEach(a => re.setAttribute(a, 0)); re.setAttribute('width', D.w); re.setAttribute('height', D.h);
+  re.innerHTML = D.roads.map(r => `<path d="M${r.p.join('L')}" fill="none" stroke="#fff" stroke-width="${RW(r) + 2.4}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + circ(CR + 1.2, '#fff') + D.roads.map(r => `<path d="M${r.p.join('L')}" fill="none" stroke="#000" stroke-width="${RW(r)}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') + circ(CR, '#000');
+  $('#edges').innerHTML = `<rect x="0" y="0" width="${D.w}" height="${D.h}" fill="rgba(255,255,255,.85)" mask="url(#roadedge)"/>`;
+  loadLots(); if (Object.keys(lots).length === D.houses.length) $('#edgeclip').innerHTML = ''; // white street edges only along lots
+  D.houses.forEach((h, i) => showLot(i));
+  fadeMask('#basefade', ...BASEF, 420, 0);
+  buildBase(allRoads, ends); buildNames(allRoads);
+  $('#roads').innerHTML = D.roads.map(r => `<path class="road" stroke-width="${r.w === 'service' ? 5 : 10}" d="M${r.p.join('L')}"/>`).join('');
+  const xs = D.houses.map(h => h.c[0]), ys = D.houses.map(h => h.c[1]);
+  full = { x: Math.min(...xs) - 80, y: Math.min(...ys) - 80, w: Math.max(...xs) - Math.min(...xs) + 160, h: Math.max(...ys) - Math.min(...ys) + 160 };
+  vb = { ...full }; setVB();
+  let v0 = 'photo'; try { v0 = localStorage.getItem(VIEWKEY) || 'photo'; } catch (e) {}
+  setView(v0);
+  setRows([], [], '', []);
+}
+// Nothing loads until someone signs in with a Google account the HOA shared its folder with
+gate('signin');
+
+}
+</script>
+</body>
+</html>

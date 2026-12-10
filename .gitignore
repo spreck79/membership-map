@@ -1,0 +1,25 @@
+# My working files: never published
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+*.local.*
+.vscode/
+scratch/
+shortcuts/
+docs/handoff.md
+docs/private/
+exports/
+
+# The old Claude-artifact version: page/data.json holds the full homeowner list
+page/
+# The HOA's own logo and files stay private
+assets/
+
+# Test files, builds and secrets
+site/zz-*
+node_modules/
+dist/
+build/
+.env
+*.key
+*.pem
