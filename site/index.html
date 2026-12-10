@@ -902,11 +902,14 @@ async function dUpload(parent, name, blob) {
   return (await gfetch(`${UP}?uploadType=multipart&fields=id&supportsAllDrives=true`, { method: 'POST', body: fd })).id;
 }
 const dTrash = id => gfetch(`${DR}/${id}?supportsAllDrives=true`, { method: 'PATCH', json: { trashed: true } }).catch(() => {});
-async function subFolder(name) { const f = await dList(`'${G.folder}' in parents and name = '${qs(name)}' and mimeType = '${FOLDER}'`); return f[0] ? f[0].id : dMake(name, FOLDER, G.folder); }
+async function subFolder(name, parent = G.folder) { const f = await dList(`'${parent}' in parents and name = '${qs(name)}' and mimeType = '${FOLDER}'`); return f[0] ? f[0].id : dMake(name, FOLDER, parent); }
+// The page's own folders (map file, original files, undo copies) sit together in a "_data" folder; Mailings stays at the top for people
+const DATA_KEYS = ['Map folder', 'Original files folder', 'History copies folder'];
+const dataFolder = () => subFolder('_data');
 async function folderOf(key, name) {
   if (G.set[key]) return G.set[key];
   if (!G.folder) throw new Error('the Sheet is not in a folder this Google account can open');
-  const id = await subFolder(name); await saveSettings({ [key]: id }); return id;
+  const id = await subFolder(name, DATA_KEYS.includes(key) ? await dataFolder() : G.folder); await saveSettings({ [key]: id }); return id;
 }
 async function saveSettings(patch) { Object.assign(G.set, patch); await sClear(TABS.set); await sPut(TABS.set, 'A1', [['Setting', 'Value'], ...Object.entries(G.set).map(([k, v]) => [k, String(v ?? '')])]); }
 const settingsOf = aoa => Object.fromEntries(aoa.slice(1).filter(r => r[0]).map(r => [String(r[0]), r[1] == null ? '' : String(r[1])]));
@@ -1068,7 +1071,9 @@ async function setupFolder(folderId) {
   await sPut(TABS.rec, 'A1', [H.REC_COLS]); await sPut(TABS.hist, 'A1', [HCOLS]);
   G.set = {};
   await saveSettings({ 'About': 'Used by the HOA membership map page. Please leave this tab as it is.', 'List from': '', 'Map file': '',
-    'Map folder': await subFolder('Map (do not edit)'), 'Original files folder': await subFolder('Original files (do not edit)'), 'History copies folder': await subFolder('History copies (do not edit)'), 'Mailings folder': await subFolder('Mailings') });
+    'Mailings folder': await subFolder('Mailings') });
+  const data = await dataFolder();
+  await saveSettings({ 'Map folder': await subFolder('Map (do not edit)', data), 'Original files folder': await subFolder('Original files (do not edit)', data), 'History copies folder': await subFolder('History copies (do not edit)', data) });
   return id;
 }
 // The private map file (map, photos, addresses, logo, the neighborhood's name), kept in this browser between visits

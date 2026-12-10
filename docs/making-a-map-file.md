@@ -1,6 +1,6 @@
 # Making a map file for your neighborhood
 
-The map file is the one part that has to be made for each neighborhood. It's a single JSON file that holds the aerial photo, the houses, the streets, the lot lines and the neighborhood's name. It stays private in the HOA's Drive folder (in the **Map (do not edit)** folder), because it contains addresses.
+The map file is the one part that has to be made for each neighborhood. It's a single JSON file that holds the aerial photo, the houses, the streets, the lot lines and the neighborhood's name. It stays private in the HOA's Drive folder (in its **_data / Map (do not edit)** folder), because it contains addresses.
 
 Making one means downloading public map data and combining it, which takes some programming. The easiest way is to ask an AI coding assistant (such as Claude Code) to do it. Give it this repo and the prompt at the end of this page.
 
@@ -72,6 +72,6 @@ y = my(cornerLat) − my(lat)
 
 ## Prompt for an AI assistant
 
-> I'm setting up the HOA membership map from this repo for my neighborhood: **(name, town, state)**. Read `docs/making-a-map-file.md` and `docs/house-list.md`. Build the private map file for my neighborhood from free public data (aerial photo, county address points, building footprints, OpenStreetMap streets and ponds, and county lot lines if available), in exactly that layout. Here is my homeowner list: **(attach it)**. Make sure every house's `k` matches its Property Address in my list, and tell me which houses didn't match. Put each data source's credit in `credits`. Save the file somewhere I can upload it to the Map (do not edit) folder in my HOA's Google Drive.
+> I'm setting up the HOA membership map from this repo for my neighborhood: **(name, town, state)**. Read `docs/making-a-map-file.md` and `docs/house-list.md`. Build the private map file for my neighborhood from free public data (aerial photo, county address points, building footprints, OpenStreetMap streets and ponds, and county lot lines if available), in exactly that layout. Here is my homeowner list: **(attach it)**. Make sure every house's `k` matches its Property Address in my list, and tell me which houses didn't match. Put each data source's credit in `credits`. Save the file somewhere I can upload it to the _data / Map (do not edit) folder in my HOA's Google Drive.
 
-Then upload the file to the **Map (do not edit)** folder in the HOA's Drive folder. The page asks for it the first time if the Settings tab has no map file yet.
+Then upload the file to the **_data / Map (do not edit)** folder in the HOA's Drive folder. The page asks for it the first time if the Settings tab has no map file yet.
