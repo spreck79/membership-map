@@ -260,7 +260,7 @@ function labelsPdf(items, sh, o = {}) {
 const RET_KEY = 'kp-return-address';
 function render(el, ctx, st) {
   if (!st.Y || !ctx.years.includes(st.Y)) st.Y = ctx.latestYear();
-  st.group ??= 'notpaid'; st.area ??= ''; st.owner ??= ''; st.out ??= new Set(); st.streets ??= null;
+  st.group ??= 'all'; st.area ??= ''; st.owner ??= ''; st.out ??= new Set(); st.streets ??= null;
   st.sheet ??= '8460'; st.rsheet ??= '8167'; st.custom ??= { ...CUSTOM }; st.start ??= 1; st.rstart ??= 1;
   if (st.ret === undefined) { try { st.ret = localStorage.getItem(RET_KEY) ?? ((window.PLACE || {}).name || 'HOA') + '\n'; } catch (e) { st.ret = ((window.PLACE || {}).name || 'HOA') + '\n'; } }
   const { M, P, list } = people(ctx, st.Y), Y = st.Y;

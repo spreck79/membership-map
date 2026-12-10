@@ -20,6 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # stamp the page's own scripts with this version so browsers load the new code, not an old saved copy
+      - run: sed -i -E 's#<script src="([a-z0-9-]+\.js)"#<script src="\1?v='"${GITHUB_SHA::7}"'"#g' site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
