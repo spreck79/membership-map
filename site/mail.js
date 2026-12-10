@@ -19,29 +19,51 @@ function cleanName(r) {
 }
 
 // ---------- fill-ins ----------
+// Most used first. Every column of the Houses tab has a fill-in; {Paid 2025} (any year) works too.
+const col = (v, c) => sp(v.x.rs.map(r => r[c]).find(x => sp(x)) || '');
 const FIELDS = [
-  ['Mailing Name', 'Name on the envelope', ['name', 'fullname', 'mailingname', 'names', 'owner', 'owners', 'addressee', 'recipient'], v => v.name],
+  ['Mailing Name', 'Name on the envelope', ['name', 'fullname', 'mailingname', 'names', 'owner', 'owners', 'addressee', 'recipient', 'envelopename'], v => v.name],
   ['Greeting', 'Dear Neighbor, unless a greeting is typed in (no comma)', ['greeting', 'salutation', 'dear', 'greetingline'], v => v.greet],
-  ['First Name', 'Owner first names, like Pat & Sam', ['firstname', 'first', 'firstnames'], v => v.first],
-  ['Last Name', 'Owner 1 last name', ['lastname', 'last', 'surname'], v => v.last],
   ['Address Block', 'Name, street and city on three lines', ['addressblock', 'fulladdress', 'mailingblock'], v => [v.name, v.street, v.city].join('\n')],
-  ['Mailing Street', 'Where their mail goes', ['mailingstreet', 'streetaddress', 'address', 'mailingaddress', 'address1', 'addressline1'], v => v.street],
-  ['Mailing City', 'City, state and ZIP', ['mailingcity', 'city', 'citystatezip', 'address2', 'addressline2', 'citystate'], v => v.city],
   ['Property Address', 'The house in the neighborhood', ['propertyaddress', 'property', 'homeaddress', 'adress', 'house'], v => v.prop],
-  ['Street', 'Their street in the neighborhood', ['street', 'road', 'propertystreet'], v => v.street2],
-  ['Area', 'City or Township', ['area', 'cityortownship', 'township'], v => v.area],
+  ['Status', 'Member, new member, lapsed...', ['status', 'memberstatus'], v => v.status],
   ['Year', 'The dues year chosen above', ['year', 'thisyear', 'duesyear'], v => v.Y],
-  ['Last Year', 'The year before', ['lastyear', 'previousyear', 'prioryear'], v => v.P],
   ['Paid This Year', 'Amount paid for the dues year', ['paidthisyear', 'amountpaid', 'paid', 'thisyearamount'], v => v.paidY],
-  ['Paid Last Year', 'Amount paid the year before', ['paidlastyear', 'lastyearamount'], v => v.paidP],
   ['Last Paid Year', 'Most recent year they paid', ['lastpaidyear', 'yearlastpaid'], v => v.lastYr],
   ['Last Paid Amount', 'What they paid that year', ['lastpaidamount', 'lastpayment', 'lastamount'], v => v.lastAmt],
+  ['Email', 'Email from the list', ['email', 'emailaddress', 'e-mail'], v => col(v, 'Email')],
+  ['Phone', 'Phone from the list', ['phone', 'phonenumber', 'telephone', 'cell'], v => col(v, 'Phone')],
+  ['First Name', 'Owner first names, like Pat & Sam', ['firstname', 'first', 'firstnames'], v => v.first],
+  ['Last Name', 'Owner 1 last name', ['lastname', 'last', 'surname'], v => v.last],
+  ['Mailing Street', 'Where their mail goes', ['mailingstreet', 'streetaddress', 'address', 'mailingaddress', 'address1', 'addressline1', 'mailtostreet'], v => v.street],
+  ['Mailing City', 'City, state and ZIP', ['mailingcity', 'city', 'citystatezip', 'address2', 'addressline2', 'citystate'], v => v.city],
+  ['Date', "Today's date", ['date', 'today', 'letterdate'], v => v.date],
+  ['Last Year', 'The year before', ['lastyear', 'previousyear', 'prioryear'], v => v.P],
+  ['Paid Last Year', 'Amount paid the year before', ['paidlastyear', 'lastyearamount'], v => v.paidP],
   ['Total Paid', 'Total from the list', ['totalpaid', 'total'], v => v.total],
-  ['Status', 'Member, new member, lapsed...', ['status', 'memberstatus'], v => v.status],
-  ['Date', "Today's date", ['date', 'today', 'letterdate'], v => v.date]
+  ['Member Since', 'First year they paid', ['membersince', 'firstyear', 'firstpaidyear', 'joined'], v => v.since],
+  ['Years Paid', 'Every year they paid, like 2025, 2026', ['yearspaid', 'paidyears'], v => v.paidYrs.join(', ')],
+  ['Years as Member', 'How many years they paid', ['yearsasmember', 'yearsmember', 'numberofyears'], v => v.paidYrs.length ? String(v.paidYrs.length) : ''],
+  ['New Owner Year', 'Year a new owner moved in', ['newowneryear', 'newowner', 'movedin', 'newownersince'], v => col(v, 'New Owner Year')],
+  ['Owner 1 Name', 'First owner, first and last name', ['owner1name', 'owner1', 'owner1full'], v => sp(`${col(v, 'Owner 1 First')} ${col(v, 'Owner 1 Last')}`)],
+  ['Owner 2 Name', 'Second owner, first and last name', ['owner2name', 'owner2', 'owner2full'], v => sp(`${col(v, 'Owner 2 First')} ${col(v, 'Owner 2 Last')}`)],
+  ['Owner 1 First', 'From the list', ['owner1first'], v => col(v, 'Owner 1 First')],
+  ['Owner 1 Last', 'From the list', ['owner1last'], v => col(v, 'Owner 1 Last')],
+  ['Owner 2 First', 'From the list', ['owner2first'], v => col(v, 'Owner 2 First')],
+  ['Owner 2 Last', 'From the list', ['owner2last'], v => col(v, 'Owner 2 Last')],
+  ['Company or Trust', 'Owner that is not a person', ['companyortrust', 'company', 'trust'], v => col(v, 'Company or Trust')],
+  ['Street', 'Their street in the neighborhood', ['street', 'road', 'propertystreet'], v => v.street2],
+  ['House Number', 'Number of the house', ['housenumber', 'house#', 'number', 'housenum'], v => col(v, 'House #') || (String(v.prop).match(/^\d+/) || [''])[0]],
+  ['Area', 'City or Township', ['area', 'cityortownship', 'township'], v => v.area],
+  ['Mail To State', 'State their mail goes to', ['mailtostate', 'state'], v => col(v, 'Mail To State')],
+  ['Mail To ZIP', 'ZIP their mail goes to', ['mailtozip', 'zip', 'zipcode', 'postalcode'], v => col(v, 'Mail To ZIP')],
+  ['For Sale', 'From the list', ['forsale', 'sale'], v => col(v, 'For Sale')],
+  ['House Size', 'Roof area from the map, about', ['housesize', 'size', 'sqft', 'squarefeet'], v => v.x.size ? `about ${Math.round(v.x.size / 100) * 100} sq ft` : ''],
+  ['Notes', 'Notes from the list', ['notes', 'note', 'comments'], v => col(v, 'Notes')],
+  ['Last Updated', 'When the row was last changed', ['lastupdated', 'updated'], v => col(v, 'Updated')]
 ];
 const KEY = new Map(); FIELDS.forEach(([lab, , al], i) => { KEY.set(norm(lab), i); al.forEach(a => KEY.set(a, i)); });
-const fieldIndex = s => KEY.has(norm(s)) ? KEY.get(norm(s)) : -1;
+const fieldIndex = s => KEY.has(norm(s)) ? KEY.get(norm(s)) : (/^paid\s*(?:in\s*)?((?:19|20)\d\d)$/i.exec(sp(s)) ? 'y' + /\d{4}/.exec(s)[0] : -1);
 
 function people(ctx, Y) {
   const { years, num } = ctx;
@@ -55,9 +77,13 @@ function people(ctx, Y) {
     const v = {
       ...nm, x, k: x.k, street: mt.street, city: mt.city,
       prop: x.addr, street2: x.street, area: x.area, Y, P: P || '', paidY: money(paid(Y)), paidP: P ? money(paid(P)) : '',
-      lastYr, lastAmt: lastYr ? money(paid(lastYr)) : '', total: money(x.rs.reduce((a, q) => a + years.reduce((b, yr) => b + num(q[yr]), 0), 0)),
+      lastYr, lastAmt: lastYr ? money(paid(lastYr)) : '', paidYrs: [...years].filter(yr => paid(yr) > 0).sort(), byYear: Object.fromEntries(years.map(yr => [yr, paid(yr)])), total: money(x.rs.reduce((a, q) => a + years.reduce((b, yr) => b + num(q[yr]), 0), 0)),
       status: { both: 'Member', new: 'New member', lapsed: `Paid ${P}, not yet ${Y}`, never: 'Not a member' }[x.typ], date
     };
+    v.since = v.paidYrs[0] || '';
+    // mail goes to the house itself (not to an owner elsewhere): same number and first word of the street
+    const hk = a => String(a).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\b(ROAD|RD|CIRCLE|CIR|CT|COURT|TRL|TRAIL|LN|LANE|DR|DRIVE|ST|STREET|AVE|AVENUE|BLVD|WAY|PL)\s*$/, '').replace(/E\b/g, '').replace(/\s+/g, ' ').trim();
+    v.atHouse = !mt.away && hk(mt.street) === hk(x.addr);
     v.vals = FIELDS.map(f => String(f[3](v) ?? ''));
     return v;
   });
@@ -139,7 +165,7 @@ function prep(xml) {
 }
 
 function fillXml(content, v) {
-  return content.replace(/⟪(\d+)⟫/g, (m, i) => String(v.vals[+i]).split('\n').map(xesc).join('</w:t><w:br/><w:t xml:space="preserve">'));
+  return content.replace(/⟪(y?\d+)⟫/g, (m, i) => String(i[0] === 'y' ? (v.byYear[i.slice(1)] ? money(v.byYear[i.slice(1)]) : '') : v.vals[+i]).split('\n').map(xesc).join('</w:t><w:br/><w:t xml:space="preserve">'));
 }
 function endLetter(c, sect) {
   if (!sect) return c + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
@@ -247,6 +273,7 @@ function render(el, ctx, st) {
   const stCount = n => list.filter(v => v.street2 === n && g[2](v.x, M.base)).length;
   const sh = st.sheet === 'custom' ? st.custom : SHEETS[st.sheet], rsh = st.rsheet === 'custom' ? st.custom : SHEETS[st.rsheet];
   const tpl = st.tpl, ex = list.find(v => v.k === EXAMPLE()) || chosen[0] || list[0];
+  const res = st.resident ?? st.group === 'newowners'; // welcome mail: on unless turned off
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const sheetOpts = Object.entries(SHEETS).map(([k, s]) => [k, s.name]);
   const cust = (on) => on ? `<div class="mcustom">${[['w', 'Label width (in)'], ['h', 'Label height (in)'], ['cols', 'Labels across'], ['rows', 'Labels down'], ['top', 'Top margin (in)'], ['left', 'Left margin (in)'], ['gx', 'Gap between columns (in)'], ['gy', 'Gap between rows (in)']].map(([k, l]) => `<label>${l}<input type="number" step="any" min="0" data-c="${k}" value="${st.custom[k]}"></label>`).join('')}</div>` : '';
@@ -285,17 +312,20 @@ function render(el, ctx, st) {
       <button id="mStarter">Get a starter letter</button>
       ${ex ? `<button id="mTry" ${tpl ? '' : 'disabled'}>Try it on ${esc(ex.prop)} (1 letter)</button>` : ''}
       <button id="mLetters" class="primary" ${tpl && chosen.length ? '' : 'disabled'}>Download ${chosen.length} letter${chosen.length === 1 ? '' : 's'} (Word)</button></div>
-    <div id="mTplInfo">${tpl ? `<p><b>${esc(tpl.name)}</b>: ${tpl.used.size ? `fills in ${[...tpl.used].map(i => `<code>{${esc(FIELDS[i][0])}}</code>`).join(' ')}` : '<span class="warn">no fill-ins found, so every letter will be the same</span>'}.</p>
+    <div id="mTplInfo">${tpl ? `<p><b>${esc(tpl.name)}</b>: ${tpl.used.size ? `fills in ${[...tpl.used].map(i => `<code>{${esc(String(i)[0] === 'y' ? 'Paid ' + String(i).slice(1) : FIELDS[i][0])}}</code>`).join(' ')}` : '<span class="warn">no fill-ins found, so every letter will be the same</span>'}.</p>
       ${tpl.unknown.size ? `<p class="warn">Not recognized, left as typed: ${[...tpl.unknown].map(u => `<code>{${esc(u)}}</code>`).join(' ')}. Check the spelling against the list below.</p>` : ''}
       ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : '<p class="small">No letter chosen yet.</p>'}</div>
     <details><summary>All fill-ins, with ${ex ? `${esc(ex.prop)} as an example` : 'examples'}</summary><table class="t"><thead><tr><th>Type this</th><th>What it is</th><th>Example</th></tr></thead><tbody>
-      ${FIELDS.map((f, i) => `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}</tbody></table></details>
+      ${FIELDS.map((f, i) => `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}
+      ${ctx.years.slice().sort().map(yr => `<tr><td><code>{Paid ${esc(yr)}}</code></td><td class="small">Amount paid for ${esc(yr)}</td><td>${ex && ex.byYear[yr] ? money(ex.byYear[yr]) : ''}</td></tr>`).join('')}</tbody></table></details>
   </section>
 
   <section class="bd-card"><h3>3. Labels</h3>
     <div class="two"><div><h4>Mailing labels, one per household chosen</h4>
       <label class="blk">Label sheet ${sel('mSheet', sheetOpts, st.sheet)}</label>${cust(st.sheet === 'custom')}
       <label class="blk">Start at label number <input type="number" id="mStart" min="1" value="${st.start}"></label>
+      <label class="inl"><input type="checkbox" id="mResident" ${res ? 'checked' : ''}> Add "or Current Resident" under the name${st.group === 'newowners' ? ' (on for welcome mail)' : ''}</label>
+      <p class="small" style="margin:-4px 0 8px 26px">Only on labels going to the house itself (${chosen.filter(v => v.atHouse).length} of ${chosen.length}), so the mail still reaches whoever lives there now. Owners whose mail goes elsewhere get just their name.</p>
       <label class="inl"><input type="checkbox" id="mOutline" ${st.outline ? 'checked' : ''}> Draw label outlines (for a test print on plain paper)</label>
       <p><button id="mLabels" class="primary" ${chosen.length ? '' : 'disabled'}>Download ${chosen.length} label${chosen.length === 1 ? '' : 's'} (PDF)</button></p></div>
     <div><h4>Return address labels</h4>
@@ -311,11 +341,16 @@ function render(el, ctx, st) {
   <section class="bd-card"><h3>4. The list</h3>
     <p>Download the ${chosen.length} chosen households as an Excel file, with every fill-in as a column. Handy for Word's own mail merge or for keeping a record of who was sent what.</p>
     <button id="mList" ${chosen.length ? '' : 'disabled'}>Download list (Excel)</button>
+  </section>
+
+  <section class="bd-card"><h3>5. One page per household</h3>
+    <p>Download the ${chosen.length} chosen households as a PDF with one page for each address: owners, mailing address, email and phone, dues paid every year, notes and everything else on the list. Handy for door-to-door visits or a board binder. It has names and contact details, so keep it within the board.</p>
+    <button id="mPages" ${chosen.length ? '' : 'disabled'}>Download ${chosen.length} page${chosen.length === 1 ? '' : 's'} (PDF)</button>
   </section>`;
 
   const q = s => el.querySelector(s), re = () => { const y = el.scrollTop; render(el, ctx, st); el.scrollTop = y; };
   q('#mYear').onchange = e => { st.Y = e.target.value; re(); };
-  q('#mGroup').onchange = e => { st.group = e.target.value; st.out.clear(); re(); };
+  q('#mGroup').onchange = e => { st.group = e.target.value; st.out.clear(); st.resident = undefined; re(); };
   q('#mArea').onchange = e => { st.area = e.target.value; re(); };
   q('#mOwner').onchange = e => { st.owner = e.target.value; re(); };
   q('.mstreets').ontoggle = e => { st.openSt = e.target.open; };
@@ -363,11 +398,13 @@ function render(el, ctx, st) {
   q('#rStart').onchange = e => { st.rstart = Math.max(1, +e.target.value || 1); };
   q('#rCount').onchange = e => { st.rcount = Math.max(1, +e.target.value || 1); };
   q('#mOutline').onchange = e => { st.outline = e.target.checked; };
+  q('#mResident').onchange = e => { st.resident = e.target.checked; };
   q('#rLogo').onchange = e => { st.rlogo = e.target.checked; };
   q('#rText').onchange = e => { st.ret = e.target.value; try { localStorage.setItem(RET_KEY, st.ret); } catch (er) {} };
   q('#mLabels').onclick = async () => {
     try { await ctx.lib(LIBS.pdf);
-      const blob = labelsPdf(chosen.map(v => [v.name, v.street, v.city]), sh, { start: st.start, outline: st.outline });
+      const useRes = st.resident ?? st.group === 'newowners';
+      const blob = labelsPdf(chosen.map(v => [v.name, ...(useRes && v.atHouse ? ['or Current Resident'] : []), v.street, v.city]), sh, { start: st.start, outline: st.outline });
       if (await ctx.offer(`hoa-labels-${st.group}-${ctx.today()}.pdf`, blob)) ctx.status(`${chosen.length} mailing labels saved.`); }
     catch (err) { ctx.status('Could not make the labels: ' + err.message, true); }
   };
@@ -379,6 +416,11 @@ function render(el, ctx, st) {
       const blob = labelsPdf(Array.from({ length: n }, () => lines), rsh, { start: st.rstart, outline: st.outline, logo, boldFirst: true, max: 9 });
       if (await ctx.offer(`hoa-return-labels-${ctx.today()}.pdf`, blob)) ctx.status(`${n} return labels saved.`); }
     catch (err) { ctx.status('Could not make the return labels: ' + err.message, true); }
+  };
+  q('#mPages').onclick = async () => {
+    try { await ctx.lib(LIBS.pdf); ctx.status(`Making ${chosen.length} pages…`);
+      if (await ctx.offer(`hoa-households-${st.group}-${ctx.today()}.pdf`, householdPages(chosen, ctx.years))) ctx.status(`${chosen.length} household pages saved, one per address.`); }
+    catch (err) { ctx.status('Could not make the pages: ' + err.message, true); }
   };
   q('#mList').onclick = async () => {
     try { await ctx.lib(LIBS.xlsx);
@@ -392,6 +434,37 @@ function render(el, ctx, st) {
   };
 }
 
-G.MMMail = { LIBS, EXAMPLE, render, cleanName, people, prep, mergeXml, readTemplate, lettersBlob, starterBlob, labelsPdf, SHEETS, FIELDS };
+// one letter-size page per household: every fill-in that has a value, and dues for every year
+function householdPages(list, years) {
+  const doc = new G.jspdf.jsPDF({ unit: 'pt', format: 'letter' }), W = 612, M = 54, place = (window.PLACE || {}).name || 'HOA';
+  const skip = new Set(['Address Block', 'Year', 'Last Year', 'Date', 'Paid This Year', 'Paid Last Year', 'Owner 1 First', 'Owner 1 Last', 'Owner 2 First', 'Owner 2 Last', 'Mail To State', 'Mail To ZIP', 'Street', 'Property Address']);
+  const yrs = [...years].sort();
+  list.forEach((v, n) => {
+    if (n) doc.addPage();
+    doc.setFillColor('#ffbd59'); doc.rect(0, 0, W, 6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#9a6410'); doc.text(`${place.toUpperCase()} · HOUSEHOLD ${n + 1} OF ${list.length}`, M, 40);
+    doc.setFontSize(24); doc.setTextColor('#1f2933'); doc.text(String(v.prop), M, 72);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor('#3d4852'); doc.text(`${v.area} · ${v.status}`, M, 92);
+    let y = 122;
+    const row = (l, val, bold) => { const lines = doc.setFontSize(11).splitTextToSize(String(val), W - M * 2 - 150);
+      if (y + lines.length * 14 > 740) return; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor('#6b7280'); doc.text(l.toUpperCase(), M, y);
+      doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(11); doc.setTextColor('#1f2933'); doc.text(lines, M + 150, y);
+      y += lines.length * 14 + 6; doc.setDrawColor('#e5e7eb'); doc.setLineWidth(0.5); doc.line(M, y - 9, W - M, y - 9); };
+    const head = t => { y += 8; doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor('#9a6410'); doc.text(t.toUpperCase(), M, y); y += 18; };
+    head('Household');
+    FIELDS.forEach((f, i) => { if (!skip.has(f[0]) && (v.vals[i] || ['Email', 'Phone', 'Notes'].includes(f[0]))) row(f[0], v.vals[i] || ' ', i < 2); });
+    head('Dues by year');
+    const w = (W - M * 2) / Math.max(1, Math.min(8, yrs.length));
+    yrs.slice(-8).forEach((yr, i) => { const x = M + i * w, amt = v.byYear[yr];
+      doc.setFillColor(amt ? '#1f2933' : '#eceef0'); doc.roundedRect(x, y - 4, w - 8, 44, 4, 4, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(amt ? '#ffbd59' : '#6b7280'); doc.text(yr, x + 8, y + 10);
+      doc.setFontSize(13); doc.setTextColor(amt ? '#ffffff' : '#9aa5b1'); doc.text(amt ? money(amt) : '-', x + 8, y + 30); });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#6b7280');
+    doc.text(`From the HOA list, ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Has names and contact details: keep it within the board.`, M, 760);
+  });
+  return doc.output('blob');
+}
+
+G.MMMail = { LIBS, EXAMPLE, render, cleanName, people, prep, mergeXml, readTemplate, lettersBlob, starterBlob, labelsPdf, householdPages, SHEETS, FIELDS };
 if (typeof module !== 'undefined') module.exports = G.MMMail;
 })(typeof window !== 'undefined' ? window : globalThis);
