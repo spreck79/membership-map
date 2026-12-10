@@ -25,14 +25,14 @@ Read these first. Fetch the raw files, e.g. `https://raw.githubusercontent.com/s
 
 1. **GitHub:** they make a free GitHub account if they don't have one, fork the repo, and turn on GitHub Pages (Settings → Pages → Source: GitHub Actions). Note their page address, `https://THEIR-NAME.github.io/membership-map/`.
 2. **Google sign-in key:** walk them through `docs/moving-it.md` step 3: create a Google Cloud project, enable the Sheets and Drive APIs, set up branding with their page address and `privacy.html`, publish the app, and create a Web client with their address as an origin. They paste the Client ID into `site/config.js` in their fork, with `sheetId: ''`.
-3. **Drive folder:** they make a folder in Google Drive for the HOA. They open their page, sign in, and paste the folder's link. The page creates the **HOA membership** Sheet and the Map, Original files and History copies folders. (Google warns "hasn't verified this app" the first time: they click Advanced and go on.)
+3. **Drive folder:** they make a folder in Google Drive for the HOA. They open their page, sign in, and paste the folder's link. The page creates the **HOA membership** Sheet and the Map, Original files and History copies folders, each marked "(do not edit)". (Google warns "hasn't verified this app" the first time: they click Advanced and go on.)
 4. **Map file:** build it with them, following `docs/making-a-map-file.md`.
    - Ask for the neighborhood's name, town, state and boundaries (streets, or a rough outline), and for their homeowner list.
    - Gather the free public data: aerial photo, address points, building outlines, OpenStreetMap streets and ponds, and county lot lines if available.
    - Build the JSON in exactly the documented layout. Choose a `corner` and size (about 2 km square is typical) that covers the neighborhood.
    - Each house's `k` must match its Property Address in the house list (in capitals). Tell them which houses didn't match.
    - If you can run code, write and run a script for this. If you can't (e.g. in a chat with no tools), say so, and suggest Claude Code or another assistant that can run code.
-   - They upload the file to the **Map** folder when the page asks for it.
+   - They upload the file to the **Map (do not edit)** folder when the page asks for it.
 5. **House list:** turn their homeowner list into the **Houses** tab's columns (`docs/house-list.md`, with the template at `docs/templates/hoa-membership-template.xlsx`). Give them a file to paste or upload into the Sheet's Houses tab.
 6. **Open the Sheet automatically:** they copy the new Sheet's ID (from its link, after `/spreadsheets/d/`) into `sheetId` in `site/config.js`.
 7. **Live planes (optional):** `docs/moving-it.md` step 4. They make a Google Apps Script from `src/plane-relay.gs`, deploy it as a web app (access: Anyone), and put its `/exec` URL in the Sheet's Settings tab as **Plane relay**.

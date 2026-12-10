@@ -16,9 +16,9 @@ The page has four parts, and each one can move on its own:
 | Item | What it is |
 | --- | --- |
 | **HOA membership** (Google Sheet) | the house list (**Houses** tab), the HOA record, the change history and the **Settings** tab |
-| **Map** folder | the private map file: the map, aerial photos, addresses, logo, neighborhood name and the map's location |
-| **Original files** folder | each Excel list or file as it was uploaded |
-| **History copies** folder | earlier versions, kept so changes can be undone |
+| **Map (do not edit)** folder | the private map file: the map, aerial photos, addresses, logo, neighborhood name and the map's location |
+| **Original files (do not edit)** folder | each Excel list or file as it was uploaded |
+| **History copies (do not edit)** folder | earlier versions, kept so changes can be undone |
 
 The **Settings** tab tells the page where things are:
 
@@ -103,7 +103,7 @@ The page needs to know where the neighborhood is to place the planes. That's the
 
 1. Make a Drive folder for the HOA.
 2. Make a sign-in key (step 3), put it in `site/config.js`, and leave `sheetId` empty.
-3. Open the page, sign in, and paste the folder's link. The page creates the Sheet and the Map, Original files and History copies folders inside it.
+3. Open the page, sign in, and paste the folder's link. The page creates the Sheet and the Map, Original files and History copies folders inside it, each marked "(do not edit)". People edit only the Sheet, on the map page.
 4. Add the neighborhood's map file when the page asks. It holds the map, photos, addresses, name and location (`corner`), and has to be made for each neighborhood: see [making-a-map-file.md](making-a-map-file.md).
 5. Open the new **HOA membership** Sheet and fill in the **Houses** tab with the homeowner list: see [house-list.md](house-list.md) and the [template](templates/hoa-membership-template.xlsx).
 6. Copy the new Sheet's ID into `sheetId` in `site/config.js`, so the page opens it straight after sign-in.

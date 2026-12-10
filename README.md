@@ -18,9 +18,9 @@ This code is public, but it contains **no HOA data at all**: no names, addresses
 | In the HOA's Drive folder | What it is |
 | --- | --- |
 | **HOA membership** (Google Sheet) | Tabs: *Houses* (one row per house), *HOA record* (money in and out, letters, events), *Change history*, *Settings* |
-| **Map** folder | The private map file: the map, photos, addresses, logo and the neighborhood's name |
-| **Original files** folder | Every file uploaded through the page, named with its date |
-| **History copies** folder | Copies of the whole list, so loading a new list can be undone |
+| **Map (do not edit)** folder | The private map file: the map, photos, addresses, logo and the neighborhood's name |
+| **Original files (do not edit)** folder | Every file uploaded through the page, named with its date |
+| **History copies (do not edit)** folder | Copies of the whole list, so loading a new list can be undone |
 
 People open the page and click **Sign in with Google**. The page shows the data only if their Google account has access to that folder. Everyone else sees "access denied." Changes save straight to the Sheet, and everyone's page picks them up within about 15 seconds. You can also edit the Sheet directly in Google Sheets.
 

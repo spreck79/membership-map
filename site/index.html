@@ -971,14 +971,14 @@ function pushEntry(e, file) {
   if (!G.ready || !canWrite) return;
   return job(async () => {
     const day = stamp(e.at).slice(0, 10), json = o => new Blob([JSON.stringify(o)], { type: 'application/json' });
-    if (e.before && !e.bFile) e.bFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} list before - ${e.label}.json`, json(e.before));
-    if (e.after && !e.aFile) e.aFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} list switched off - ${e.label}.json`, json(e.after));
+    if (e.before && !e.bFile) e.bFile = await dUpload(await folderOf('History copies folder', 'History copies (do not edit)'), `${day} list before - ${e.label}.json`, json(e.before));
+    if (e.after && !e.aFile) e.aFile = await dUpload(await folderOf('History copies folder', 'History copies (do not edit)'), `${day} list switched off - ${e.label}.json`, json(e.after));
     if (e.file && !e.file.drive && !e.file.gone) {
       if (!file) { const f = await getFileLocal(e.id); file = f && f.blob; }
-      if (file) e.file.drive = await dUpload(await folderOf('Original files folder', 'Original files'), `${day} ${e.file.name}`, file);
+      if (file) e.file.drive = await dUpload(await folderOf('Original files folder', 'Original files (do not edit)'), `${day} ${e.file.name}`, file);
     }
     let row = histRow(e);
-    if (row[7].length > 45000) { e.dataFile = await dUpload(await folderOf('History copies folder', 'History copies'), `${day} change details - ${e.label}.json`, json(JSON.parse(row[7]))); row = histRow(e); row[7] = JSON.stringify({ id: e.id, dataFile: e.dataFile }); }
+    if (row[7].length > 45000) { e.dataFile = await dUpload(await folderOf('History copies folder', 'History copies (do not edit)'), `${day} change details - ${e.label}.json`, json(JSON.parse(row[7]))); row = histRow(e); row[7] = JSON.stringify({ id: e.id, dataFile: e.dataFile }); }
     const n = await histAt(e.id);
     if (n > 0) await sPut(TABS.hist, `A${n + 1}`, [row]);
     else { await sBatch([{ insertDimension: { range: { sheetId: G.tabIds[TABS.hist], dimension: 'ROWS', startIndex: 1, endIndex: 2 }, inheritFromBefore: false } }]); await sPut(TABS.hist, 'A2', [row]); }
@@ -1068,7 +1068,7 @@ async function setupFolder(folderId) {
   await sPut(TABS.rec, 'A1', [H.REC_COLS]); await sPut(TABS.hist, 'A1', [HCOLS]);
   G.set = {};
   await saveSettings({ 'About': 'Used by the HOA membership map page. Please leave this tab as it is.', 'List from': '', 'Map file': '',
-    'Map folder': await subFolder('Map'), 'Original files folder': await subFolder('Original files'), 'History copies folder': await subFolder('History copies') });
+    'Map folder': await subFolder('Map (do not edit)'), 'Original files folder': await subFolder('Original files (do not edit)'), 'History copies folder': await subFolder('History copies (do not edit)') });
   return id;
 }
 // The private map file (map, photos, addresses, logo, the neighborhood's name), kept in this browser between visits
@@ -1111,7 +1111,7 @@ function gate(step, msg) {
   const mi = $('#gMap'); if (mi) mi.onchange = async () => {
     const file = mi.files[0]; if (!file) return; gate('wait', 'Adding the map file…');
     try { const j = JSON.parse(await file.text()); if (!j.houses || !j.tiles) throw new Error('that file is not a map file');
-      const id = await dUpload(await folderOf('Map folder', 'Map'), file.name, file); await saveSettings({ 'Map file': id }); await connect(G.sheet); }
+      const id = await dUpload(await folderOf('Map folder', 'Map (do not edit)'), file.name, file); await saveSettings({ 'Map file': id }); await connect(G.sheet); }
     catch (e) { gate('map', 'Could not add it: ' + e.message); }
   };
 }
