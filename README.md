@@ -2,6 +2,8 @@
 
 **Type:** a website (plain HTML/CSS/JS) on GitHub Pages. It keeps its data in a Google Sheet.
 
+**Live page:** https://spreck79.github.io/membership-map/ (sign-in only; it shows nothing to people the HOA hasn't shared its folder with). [Privacy](https://spreck79.github.io/membership-map/privacy.html)
+
 A map of a neighborhood where each lot is shaded by whether the household is a member of the homeowners association. It's built for an HOA board to use together.
 
 - **Map:** each lot shows its owner, membership and dues. Click a lot to edit it, and pick a year to see who paid that year.
