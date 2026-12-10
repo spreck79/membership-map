@@ -46,8 +46,7 @@ window.MMPlanes = (function () {
 
   function draw() {
     raf = 0; if (!on) return;
-    const g = layer(), vb = api.view(), s = api.scale(), now = performance.now(), m = 1 / Math.cos(corner()[0] * RAD);
-    const pad = 18 * s, x0 = vb.x + pad, y0 = vb.y + pad, x1 = vb.x + vb.w - pad, y1 = vb.y + vb.h - pad;
+    const g = layer(), s = api.scale(), now = performance.now(), m = 1 / Math.cos(corner()[0] * RAD);
     planes.forEach(p => {
       if (!p.el) {
         p.el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); p.el.setAttribute('class', 'plane');
@@ -55,12 +54,10 @@ window.MMPlanes = (function () {
       }
       // glide between updates using speed and heading (knots → metres, stretched for the map's projection)
       const dt = Math.min((now - p.t) / 1000, 30), d = p.gs * 0.5144 * dt * m;
-      let x = p.x + Math.sin(p.trk * RAD) * d, y = p.y - Math.cos(p.trk * RAD) * d;
-      const out = x < x0 || x > x1 || y < y0 || y > y1;
-      if (out) { x = Math.min(Math.max(x, x0), x1); y = Math.min(Math.max(y, y0), y1); }
+      // drawn only at its real position: a plane away from the part of the map on screen just isn't seen
+      const x = p.x + Math.sin(p.trk * RAD) * d, y = p.y - Math.cos(p.trk * RAD) * d;
       const ground = p.alt === 'ground', alt = ground ? 'on the ground' : Number.isFinite(p.alt) ? Math.round(p.alt).toLocaleString() + ' ft' : '';
-      p.el.setAttribute('transform', `translate(${x} ${y}) scale(${s * (out ? 0.8 : 1.25)})`);
-      p.el.classList.toggle('far', out);
+      p.el.setAttribute('transform', `translate(${x} ${y}) scale(${s * 1.25})`);
       p.el.firstChild.setAttribute('transform', `rotate(${p.trk})`);
       p.el.lastChild.textContent = [p.f, alt].filter(Boolean).join(' · ');
     });
