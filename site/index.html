@@ -337,7 +337,6 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
     <nav id="tabs" aria-label="Views"><button data-t="map" aria-pressed="true">Map</button><button data-t="breakdown" aria-pressed="false">Breakdown</button><button data-t="mail" aria-pressed="false">Mailings</button><button data-t="hist" aria-pressed="false">History</button></nav></div>
   <div class="actions">
     <span id="sync" aria-live="polite"></span>
-    <label class="btn">Load Excel file<input id="file" type="file" accept=".xlsx,.xls,.xlsm" hidden></label>
     <button id="saveX" hidden>Download Excel</button>
     <button id="signOut" hidden>Sign out</button>
   </div>
@@ -617,7 +616,6 @@ async function readExcel(file) {
     status(bits.join(' '), g.blocked.length > 0 || g.missing.length > 0);
   } catch (err) { status('Could not read that file: ' + err.message, true); }
 }
-$('#file').addEventListener('change', e => { if (e.target.files[0]) readExcel(e.target.files[0]); e.target.value = ''; });
 let dragDepth = 0;
 addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; $('#drop').style.display = 'grid'; } });
 addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').style.display = 'none'; } });
@@ -1142,7 +1140,7 @@ async function connect(id) {
   await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
   $('#gate').hidden = true; showTab(); syncNote(canWrite ? 'on' : 'view');
   ['signOut', 'saveX'].forEach(x => { $('#' + x).hidden = false; });
-  status(!rows.length ? (canWrite ? 'The Sheet has no house list yet. Click Load Excel file (or drop the HOA\'s Excel list on the page) to start.' : 'The HOA Sheet has no house list yet.')
+  status(!rows.length ? (canWrite ? 'The Sheet has no house list yet. Fill in the Houses tab of the HOA Google Sheet (see docs/house-list.md on GitHub).' : 'The HOA Sheet has no house list yet.')
     : canWrite ? 'Showing the HOA Google Sheet. Changes save to it for everyone.' : 'Showing the HOA Google Sheet (view only).');
   if (!G.timer) G.timer = setInterval(poll, 15000);
 }

@@ -228,9 +228,9 @@ async function writeWorkbook(ExcelJS, rows, years, extra = [], more = {}) {
    ['Dues: one column per year, in dollars. Once a year is over, its column is locked (shaded grey) so nobody changes it by accident.', 0],
    ['Total is worked out by Excel. Updated shows the date of the last change made in the membership app.', 0],
    ['To add a house, type it on the first empty row under the list. Filtering works on the protected sheet; to sort, use Review > Unprotect Sheet first (no password).', 0],
-   ['Upload this file in the membership app (Load Excel file) to update the map. Changes to closed years are ignored there unless you allow them.', 0],
-   ['The "HOA record" sheet (when present) lists money in and out and what the HOA did (letters, events), one row each. The Breakdown tab uses it. Add rows here, or upload it in the app.', 0],
-   ['The "Change history" sheet is the record of every change made in the app, newest first. Loading this file in the app brings that history back.', 0]]
+   ['This file is a copy. Changes made here do not reach the map: make them on the map or in the HOA Google Sheet.', 0],
+   ['The "HOA record" sheet (when present) lists money in and out and what the HOA did (letters, events), one row each. The Breakdown tab uses it. Add rows in the HOA Google Sheet or on the Breakdown tab.', 0],
+   ['The "Change history" sheet is the record of every change made in the app, newest first.', 0]]
     .forEach(([t, b], i) => { const c = hw.getCell(i + 1, 1); c.value = t; c.font = b ? { bold: true, size: 16 } : { size: 12 }; c.alignment = { wrapText: true }; });
   return wb.xlsx.writeBuffer();
 }

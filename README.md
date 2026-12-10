@@ -48,7 +48,18 @@ Every push to `main` publishes the `site/` folder to GitHub Pages (`.github/work
 
 ## Moving it to a new owner or another HOA
 
-See [docs/moving-it.md](docs/moving-it.md).
+**Setting it up for your own HOA? Let Claude help.** Open a chat with Claude and paste this:
+
+```
+Read https://raw.githubusercontent.com/spreck79/membership-map/main/docs/setup-with-claude.md and help me set up the HOA membership map for my HOA.
+```
+
+Claude walks you through it step by step: GitHub, Google sign-in, the Drive folder, the house list, and building your neighborhood's map file. Building the map file works best in Claude Code, which can run the code that builds it.
+
+- [docs/moving-it.md](docs/moving-it.md): moving the page, the sign-in key, the Drive folder and the plane relay to a new owner, or starting fresh.
+- [docs/house-list.md](docs/house-list.md): the Google Sheet's tabs and columns, with a [template](docs/templates/hoa-membership-template.xlsx).
+- [docs/making-a-map-file.md](docs/making-a-map-file.md): making the private map file for another neighborhood.
+- [docs/setup-with-claude.md](docs/setup-with-claude.md): the instructions Claude follows to help.
 
 ## License
 
