@@ -62,6 +62,8 @@ const FIELDS = [
   ['Notes', 'Notes from the list', ['notes', 'note', 'comments'], v => col(v, 'Notes')],
   ['Last Updated', 'When the row was last changed', ['lastupdated', 'updated'], v => col(v, 'Updated')]
 ];
+// one area (no City/Township split, set by index.html): no Area filter, column or fill-in shown
+const ONE = () => !!window.ONE_AREA, noArea = f => !(ONE() && f[0] === 'Area');
 const KEY = new Map(); FIELDS.forEach(([lab, , al], i) => { KEY.set(norm(lab), i); al.forEach(a => KEY.set(a, i)); });
 const fieldIndex = s => KEY.has(norm(s)) ? KEY.get(norm(s)) : (/^paid\s*(?:in\s*)?((?:19|20)\d\d)$/i.exec(sp(s)) ? 'y' + /\d{4}/.exec(s)[0] : -1);
 
@@ -260,7 +262,7 @@ function labelsPdf(items, sh, o = {}) {
 const RET_KEY = 'kp-return-address';
 function render(el, ctx, st) {
   if (!st.Y || !ctx.years.includes(st.Y)) st.Y = ctx.latestYear();
-  st.group ??= 'all'; st.area ??= ''; st.owner ??= ''; st.out ??= new Set(); st.streets ??= null;
+  st.group ??= 'all'; st.area ??= ''; if (ONE()) st.area = ''; st.owner ??= ''; st.out ??= new Set(); st.streets ??= null;
   st.sheet ??= '8460'; st.rsheet ??= '8167'; st.custom ??= { ...CUSTOM }; st.start ??= 1; st.rstart ??= 1;
   if (st.ret === undefined) { try { st.ret = localStorage.getItem(RET_KEY) ?? ((window.PLACE || {}).name || 'HOA') + '\n'; } catch (e) { st.ret = ((window.PLACE || {}).name || 'HOA') + '\n'; } }
   const { M, P, list } = people(ctx, st.Y), Y = st.Y;
@@ -284,7 +286,7 @@ function render(el, ctx, st) {
   <section class="bd-card"><h3>1. Who gets it</h3>
     <div class="mfilters">
       <label>Group ${sel('mGroup', GROUPS.map(q => [q[0], q[1](Y, P, M.base)]), st.group)}</label>
-      <label>Area ${sel('mArea', [['', 'City and Township'], ['City', 'City only'], ['Township', 'Township only']], st.area)}</label>
+      ${ONE() ? '' : `<label>Area ${sel('mArea', [['', 'City and Township'], ['City', 'City only'], ['Township', 'Township only']], st.area)}</label>`}
       <label>Owners ${sel('mOwner', OWNERS, st.owner)}</label>
     </div>
     <details class="mstreets" ${st.openSt ? 'open' : ''}><summary>Streets: ${st.streets ? `${st.streets.size} chosen` : 'all streets'}</summary>
@@ -296,7 +298,7 @@ function render(el, ctx, st) {
     ${shown.map(v => `<tr${st.out.has(v.k) ? ' class="off"' : ''}><td><input type="checkbox" data-k="${esc(v.k)}" ${st.out.has(v.k) ? '' : 'checked'} aria-label="Include ${esc(v.prop)}"></td>
       <td><input class="mi" data-k="${esc(v.k)}" data-f="Envelope Name" value="${esc(v.name)}" aria-label="Name for ${esc(v.prop)}">${v.flag ? `<div class="flag">⚠ ${esc(v.flag)}</div>` : ''}</td>
       <td><input class="mi" data-k="${esc(v.k)}" data-f="Greeting" value="${esc(v.greet)}" aria-label="Greeting for ${esc(v.prop)}"></td>
-      <td>${esc(v.street)}<br><span class="small">${esc(v.city)}</span></td><td>${esc(v.prop)}<br><span class="small">${esc(v.area)}</span></td><td class="small">${esc(v.status)}</td></tr>`).join('') || '<tr><td colspan="6">Nobody matches these choices.</td></tr>'}
+      <td>${esc(v.street)}<br><span class="small">${esc(v.city)}</span></td><td>${esc(v.prop)}${ONE() ? '' : `<br><span class="small">${esc(v.area)}</span>`}</td><td class="small">${esc(v.status)}</td></tr>`).join('') || '<tr><td colspan="6">Nobody matches these choices.</td></tr>'}
     </tbody></table></div>
     <p class="small">Untick anyone to leave them out. Fix a name or greeting by typing over it. Fixes are saved in the "Envelope Name" and "Greeting" columns of the Excel file. Greetings say "Dear Neighbor" unless you type one in.</p>
   </section>
@@ -316,7 +318,7 @@ function render(el, ctx, st) {
       ${tpl.unknown.size ? `<p class="warn">Not recognized, left as typed: ${[...tpl.unknown].map(u => `<code>{${esc(u)}}</code>`).join(' ')}. Check the spelling against the list below.</p>` : ''}
       ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : '<p class="small">No letter chosen yet.</p>'}</div>
     <details><summary>All fill-ins, with ${ex ? `${esc(ex.prop)} as an example` : 'examples'}</summary><table class="t"><thead><tr><th>Type this</th><th>What it is</th><th>Example</th></tr></thead><tbody>
-      ${FIELDS.map((f, i) => `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}
+      ${FIELDS.map((f, i) => noArea(f) ? `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>` : '').join('')}
       ${ctx.years.slice().sort().map(yr => `<tr><td><code>{Paid ${esc(yr)}}</code></td><td class="small">Amount paid for ${esc(yr)}</td><td>${ex && ex.byYear[yr] ? money(ex.byYear[yr]) : ''}</td></tr>`).join('')}</tbody></table></details>
   </section>
 
@@ -351,7 +353,7 @@ function render(el, ctx, st) {
   const q = s => el.querySelector(s), re = () => { const y = el.scrollTop; render(el, ctx, st); el.scrollTop = y; };
   q('#mYear').onchange = e => { st.Y = e.target.value; re(); };
   q('#mGroup').onchange = e => { st.group = e.target.value; st.out.clear(); st.resident = undefined; re(); };
-  q('#mArea').onchange = e => { st.area = e.target.value; re(); };
+  if (q('#mArea')) q('#mArea').onchange = e => { st.area = e.target.value; re(); };
   q('#mOwner').onchange = e => { st.owner = e.target.value; re(); };
   q('.mstreets').ontoggle = e => { st.openSt = e.target.open; };
   el.querySelectorAll('[data-st]').forEach(b => b.onchange = () => { const s = new Set([...el.querySelectorAll('[data-st]')].filter(c => c.checked).map(c => c.dataset.st)); st.streets = s.size === stNames.length ? null : s; re(); });
@@ -424,7 +426,7 @@ function render(el, ctx, st) {
   };
   q('#mList').onclick = async () => {
     try { await ctx.lib(LIBS.xlsx);
-      const head = FIELDS.filter(f => f[0] !== 'Address Block').map(f => f[0]);
+      const head = FIELDS.filter(f => f[0] !== 'Address Block' && noArea(f)).map(f => f[0]);
       const idx = head.map(h => FIELDS.findIndex(f => f[0] === h));
       const ws = G.XLSX.utils.aoa_to_sheet([head, ...chosen.map(v => idx.map(i => v.vals[i]))]);
       ws['!cols'] = head.map(h => ({ wch: Math.max(10, h.length + 2, ...chosen.slice(0, 50).map(v => v.vals[FIELDS.findIndex(f => f[0] === h)].length + 1)) }));
@@ -441,23 +443,23 @@ function householdPages(list, years) {
   const yrs = [...years].sort();
   list.forEach((v, n) => {
     if (n) doc.addPage();
-    doc.setFillColor('#ffbd59'); doc.rect(0, 0, W, 6, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#9a6410'); doc.text(`${place.toUpperCase()} · HOUSEHOLD ${n + 1} OF ${list.length}`, M, 40);
+    const BR = window.BRAND || {}; doc.setFillColor(BR.fill || '#ffbd59'); doc.rect(0, 0, W, 6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(BR.ink || '#9a6410'); doc.text(`${place.toUpperCase()} · HOUSEHOLD ${n + 1} OF ${list.length}`, M, 40);
     doc.setFontSize(24); doc.setTextColor('#1f2933'); doc.text(String(v.prop), M, 72);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor('#3d4852'); doc.text(`${v.area} · ${v.status}`, M, 92);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor('#3d4852'); doc.text(ONE() ? String(v.status) : `${v.area} · ${v.status}`, M, 92);
     let y = 122;
     const row = (l, val, bold) => { const lines = doc.setFontSize(11).splitTextToSize(String(val), W - M * 2 - 150);
       if (y + lines.length * 14 > 740) return; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor('#6b7280'); doc.text(l.toUpperCase(), M, y);
       doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(11); doc.setTextColor('#1f2933'); doc.text(lines, M + 150, y);
       y += lines.length * 14 + 6; doc.setDrawColor('#e5e7eb'); doc.setLineWidth(0.5); doc.line(M, y - 9, W - M, y - 9); };
-    const head = t => { y += 8; doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor('#9a6410'); doc.text(t.toUpperCase(), M, y); y += 18; };
+    const head = t => { y += 8; doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor((window.BRAND || {}).ink || '#9a6410'); doc.text(t.toUpperCase(), M, y); y += 18; };
     head('Household');
-    FIELDS.forEach((f, i) => { if (!skip.has(f[0]) && (v.vals[i] || ['Email', 'Phone', 'Notes'].includes(f[0]))) row(f[0], v.vals[i] || ' ', i < 2); });
+    FIELDS.forEach((f, i) => { if (!skip.has(f[0]) && noArea(f) && (v.vals[i] || ['Email', 'Phone', 'Notes'].includes(f[0]))) row(f[0], v.vals[i] || ' ', i < 2); });
     head('Dues by year');
     const w = (W - M * 2) / Math.max(1, Math.min(8, yrs.length));
     yrs.slice(-8).forEach((yr, i) => { const x = M + i * w, amt = v.byYear[yr];
       doc.setFillColor(amt ? '#1f2933' : '#eceef0'); doc.roundedRect(x, y - 4, w - 8, 44, 4, 4, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(amt ? '#ffbd59' : '#6b7280'); doc.text(yr, x + 8, y + 10);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(amt ? ((window.BRAND && window.BRAND.hi) || '#ffbd59') : '#6b7280'); doc.text(yr, x + 8, y + 10);
       doc.setFontSize(13); doc.setTextColor(amt ? '#ffffff' : '#9aa5b1'); doc.text(amt ? money(amt) : '-', x + 8, y + 30); });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#6b7280');
     doc.text(`From the HOA list, ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Has names and contact details: keep it within the board.`, M, 760);

@@ -111,32 +111,36 @@ function draw(doc, S) {
     y += h + 18;
   };
   const tot = S.mY.Total, tp = S.mP.Total;
+  // one area (no City/Township split, set by index.html): overall numbers only, no area columns, rows or comparisons
+  const one = !!window.ONE_AREA, ct = r => one ? [r[0], r[3]] : r, AR = one ? [['Overall', 'Total']] : [['City', 'City'], ['Township', 'Township'], ['Overall', 'Total']];
+  const ARc = one ? [['Total', C.ink]] : [['City', C.city], ['Township', C.twp], ['Total', C.ink]], inA = s => one ? '' : ` (${s.area})`;
 
   // ---- Page: summary
   newPage();
   title(`${Y} Membership Report`, `From the master mailing list · Prepared ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`);
-  cards([{ v: tot, l: `Total ${Y} members (households paid)` }, { v: S.mY.City, l: `Live in the City · ${pct(S.mY.City, tot)}`, c: C.city }, { v: S.mY.Township, l: `Live in the Township · ${pct(S.mY.Township, tot)}`, c: C.twp }]);
+  if (one) cards([{ v: tot, l: `Total ${Y} members (households paid)` }, { v: S.hh.Total, l: 'Households on the list' }, { v: pct(tot, S.hh.Total), l: 'Share of households that joined' }]);
+  else { cards([{ v: tot, l: `Total ${Y} members (households paid)` }, { v: S.mY.City, l: `Live in the City · ${pct(S.mY.City, tot)}`, c: C.city }, { v: S.mY.Township, l: `Live in the Township · ${pct(S.mY.Township, tot)}`, c: C.twp }]);
   y = section(`Where ${Y} members live`);
   if (tot) { const cw = CW * S.mY.City / tot; doc.setFillColor(C.city); doc.rect(M, y - 6, cw, 26, 'F'); doc.setFillColor(C.twp); doc.rect(M + cw, y - 6, CW - cw, 26, 'F');
     if (S.mY.City) txt(`City  ${S.mY.City} (${pct(S.mY.City, tot)})`, M + cw / 2, y + 11, { s: 10.5, b: 1, c: '#fff', a: 'center' });
     if (S.mY.Township) txt(`Township  ${S.mY.Township} (${pct(S.mY.Township, tot)})`, M + cw + (CW - cw) / 2, y + 11, { s: 10.5, b: 1, c: '#fff', a: 'center' }); }
   else txt(`No ${Y} payments recorded yet.`, M, y + 8, { c: C.mute });
-  y += 44;
+  y += 44; }
   const half = (CW - 24) / 2, rx = M + half + 24, top = y;
   y = section('Share of households that joined', M, half);
-  [['City', C.city], ['Township', C.twp], ['Total', C.ink]].forEach(([a, c], i) => meter(M, half, `${a === 'Total' ? 'Overall' : a}: ${S.mY[a]} of ${S.hh[a]}`, S.mY[a], S.hh[a], c, y + i * 22));
+  ARc.forEach(([a, c], i) => meter(M, half, `${a === 'Total' ? 'Overall' : a}: ${S.mY[a]} of ${S.hh[a]}`, S.mY[a], S.hh[a], c, y + i * 22));
   y = top; y = section('At a glance', rx, half);
   const glance = [['Households on the list', S.hh.City, S.hh.Township, S.hh.Total], [`${Y} members`, S.mY.City, S.mY.Township, S.mY.Total]];
   if (P) glance.push([`${P} members`, S.mP.City, S.mP.Township, S.mP.Total], ['Change', sgn(S.mY.City - S.mP.City), sgn(S.mY.Township - S.mP.Township), sgn(tot - tp)]);
   glance.push([`${Y} dues collected`, money(S.dY.City), money(S.dY.Township), money(S.dY.Total)]);
-  y = table(['', 'CITY', 'TOWNSHIP', 'TOTAL'], glance, { x: rx, w: half, y: y - 6, boldLast: 1 }) + 24;
+  y = table(ct(['', 'CITY', 'TOWNSHIP', 'TOTAL']), glance.map(ct), { x: rx, w: half, y: y - 6, boldLast: 1 }) + 24;
   y = Math.max(y, top + 120); txt('Key points', M, y, { s: 12.5, b: 1 }); y += 12;
   const kp = [];
   kp.push(P ? `${tot} households paid for ${Y}, ${tot >= tp ? 'up' : 'down'} ${Math.abs(tot - tp)} from ${tp} in ${P}.` : `${tot} households paid for ${Y}.`);
   const shC = S.mY.City / (S.hh.City || 1), shT = S.mY.Township / (S.hh.Township || 1);
   const more = S.mY.City >= S.mY.Township ? 'City' : 'Township', other = more === 'City' ? 'Township' : 'City';
-  kp.push(`The ${more} has more members (${S.mY[more]} vs ${S.mY[other]}), ${(more === 'City' ? shC >= shT : shT >= shC) ? 'and' : 'but'} a bigger share of ${shC >= shT ? 'City' : 'Township'} households joined (${pct(Math.max(shC, shT) * 100, 100)} vs ${pct(Math.min(shC, shT) * 100, 100)}).`);
-  if (P) kp.push(AREAS.map(a => `${a}: ${S.mP[a]} to ${S.mY[a]} (${sgn(S.mY[a] - S.mP[a])})`).join('. ') + '.');
+  if (!one) kp.push(`The ${more} has more members (${S.mY[more]} vs ${S.mY[other]}), ${(more === 'City' ? shC >= shT : shT >= shC) ? 'and' : 'but'} a bigger share of ${shC >= shT ? 'City' : 'Township'} households joined (${pct(Math.max(shC, shT) * 100, 100)} vs ${pct(Math.min(shC, shT) * 100, 100)}).`);
+  if (P && !one) kp.push(AREAS.map(a => `${a}: ${S.mP[a]} to ${S.mY[a]} (${sgn(S.mY[a] - S.mP[a])})`).join('. ') + '.');
   if (P) kp.push(`${S.nw.Total} households joined for the first time; ${S.lapsed.Total} households from ${P} have not renewed yet.`);
   notes(kp);
 
@@ -147,16 +151,16 @@ function draw(doc, S) {
     y = section('All households, by group');
     const G4 = [['Paid both years', C.ink, 'both'], [`New in ${Y}`, C.amber, 'nw'], [`Paid ${P}, not ${Y}`, C.red, 'lapsed'], ['Not a member either year', C.grey, 'none']];
     legend(G4.map(g => [g[0], g[1]])); y += 4;
-    [['City', 'City'], ['Township', 'Township'], ['Overall', 'Total']].forEach(([l, a]) => stack(`${l} (${S.hh[a]})`, G4.map(g => ({ v: S[g[2]][a], c: g[1] })), S.hh[a] || 1));
-    y = table(['', 'CITY', 'TOWNSHIP', 'TOTAL'], [...G4.map(g => [g[0], S[g[2]].City, S[g[2]].Township, S[g[2]].Total]), ['Households', S.hh.City, S.hh.Township, S.hh.Total]], { boldLast: 1, y: y + 4 }) + 28;
+    AR.forEach(([l, a]) => stack(`${l} (${S.hh[a]})`, G4.map(g => ({ v: S[g[2]][a], c: g[1] })), S.hh[a] || 1));
+    y = table(ct(['', 'CITY', 'TOWNSHIP', 'TOTAL']), [...G4.map(g => [g[0], S[g[2]].City, S[g[2]].Township, S[g[2]].Total]), ['Households', S.hh.City, S.hh.Township, S.hh.Total]].map(ct), { boldLast: 1, y: y + 4 }) + 28;
     const top2 = y;
     y = section('Renewal rate', M, half); txt(`Of last year's members, how many paid again for ${Y}.`, M, y - 4, { s: 9, c: C.mute }); y += 8;
-    [['City', C.city], ['Township', C.twp], ['Total', C.ink]].forEach(([a, c], i) => meter(M, half, `${a === 'Total' ? 'Overall' : a}: ${S.both[a]} of ${S.mP[a]}`, S.both[a], S.mP[a], c, y + i * 22));
+    ARc.forEach(([a, c], i) => meter(M, half, `${a === 'Total' ? 'Overall' : a}: ${S.both[a]} of ${S.mP[a]}`, S.both[a], S.mP[a], c, y + i * 22));
     y = top2; y = section(`How ${P} became ${Y}`, rx, half);
-    y = table(['', 'CITY', 'TOWNSHIP', 'TOTAL'], [[`${P} members`, S.mP.City, S.mP.Township, S.mP.Total], ['Did not renew', ...['City', 'Township', 'Total'].map(a => S.lapsed[a] ? '-' + S.lapsed[a] : '0')], [`New in ${Y}`, ...['City', 'Township', 'Total'].map(a => '+' + S.nw[a])], [`${Y} members`, S.mY.City, S.mY.Township, S.mY.Total]], { x: rx, w: half, y: y - 6, boldLast: 1 }) + 26;
+    y = table(ct(['', 'CITY', 'TOWNSHIP', 'TOTAL']), [[`${P} members`, S.mP.City, S.mP.Township, S.mP.Total], ['Did not renew', ...['City', 'Township', 'Total'].map(a => S.lapsed[a] ? '-' + S.lapsed[a] : '0')], [`New in ${Y}`, ...['City', 'Township', 'Total'].map(a => '+' + S.nw[a])], [`${Y} members`, S.mY.City, S.mY.Township, S.mY.Total]].map(ct), { x: rx, w: half, y: y - 6, boldLast: 1 }) + 26;
     const rC = S.both.City / (S.mP.City || 1), rT = S.both.Township / (S.mP.Township || 1);
     const hi = rT >= rC ? 'Township' : 'City', lo = hi === 'City' ? 'Township' : 'City';
-    notes([`${hi} members renewed more often: ${pct(S.both[hi], S.mP[hi])} vs ${pct(S.both[lo], S.mP[lo])} in the ${lo}.`,
+    notes(one ? [`${pct(S.both.Total, S.mP.Total)} of ${P}'s members renewed for ${Y}.`, `New members: ${S.nw.Total}.`, `${S.lapsed.Total} of last year's members have not renewed yet.`] : [`${hi} members renewed more often: ${pct(S.both[hi], S.mP[hi])} vs ${pct(S.both[lo], S.mP[lo])} in the ${lo}.`,
       `New members: ${S.nw.City} City and ${S.nw.Township} Township.`,
       `${S.lapsed.City} of last year's City members and ${S.lapsed.Township} Township members have not renewed yet.`]);
   }
@@ -165,47 +169,49 @@ function draw(doc, S) {
   newPage();
   title('Dues', `What members paid for ${Y}${P ? `, and how it compares with ${P}` : ''}.`);
   const avg = a => S.mY[a] ? money(S.dY[a] / S.mY[a]) : '-';
-  cards([{ v: money(S.dY.Total), l: `${Y} dues collected` }, { v: avg('City'), l: 'Average per City member', c: C.city }, { v: avg('Township'), l: 'Average per Township member', c: C.twp }]);
+  if (one) cards([{ v: money(S.dY.Total), l: `${Y} dues collected` }, { v: avg('Total'), l: 'Average per member' }, { v: S.common ? money(S.common) : '-', l: 'Most common payment' }]);
+  else cards([{ v: money(S.dY.Total), l: `${Y} dues collected` }, { v: avg('City'), l: 'Average per City member', c: C.city }, { v: avg('Township'), l: 'Average per Township member', c: C.twp }]);
   y = section(`How much each member paid in ${Y}`);
   const bc = [C.slate, C.city, C.twp, C.amber, C.red, C.ink];
   legend(S.buckets.map((b, i) => [b.l, bc[i % bc.length]])); y += 4;
-  [['City', 'City'], ['Township', 'Township'], ['Overall', 'Total']].forEach(([l, a]) => stack(`${l} (${S.mY[a]})`, S.buckets.map((b, i) => ({ v: b.c[a], c: bc[i % bc.length] })), S.mY[a] || 1));
-  y = table(['AMOUNT PAID', 'CITY', 'TOWNSHIP', 'TOTAL'], [...S.buckets.map(b => [b.l, b.c.City, b.c.Township, b.c.Total]), ['Paid more than $80', ...['City', 'Township', 'Total'].map(a => `${S.over80[a]} (${pct(S.over80[a], S.mY[a])})`)]], { boldLast: 1, y: y + 4 }) + 28;
+  AR.forEach(([l, a]) => stack(`${l} (${S.mY[a]})`, S.buckets.map((b, i) => ({ v: b.c[a], c: bc[i % bc.length] })), S.mY[a] || 1));
+  y = table(ct(['AMOUNT PAID', 'CITY', 'TOWNSHIP', 'TOTAL']), [...S.buckets.map(b => [b.l, b.c.City, b.c.Township, b.c.Total]), ['Paid more than $80', ...['City', 'Township', 'Total'].map(a => `${S.over80[a]} (${pct(S.over80[a], S.mY[a])})`)]].map(ct), { boldLast: 1, y: y + 4 }) + 28;
   if (P) {
     if (y > 560) newPage();
     const top3 = y;
     y = section(`Dues collected: ${P} vs ${Y}`, M, half);
-    const mx = Math.max(S.dP.City, S.dY.City, S.dP.Township, S.dY.Township, 1);
-    [['City', P, S.dP.City, C.grey], ['City', Y, S.dY.City, C.city], ['Township', P, S.dP.Township, C.grey], ['Township', Y, S.dY.Township, C.twp]].forEach(([a, yr, v, c], i) => {
+    const mx = one ? Math.max(S.dP.Total, S.dY.Total, 1) : Math.max(S.dP.City, S.dY.City, S.dP.Township, S.dY.Township, 1);
+    (one ? [['Dues', P, S.dP.Total, C.grey], ['Dues', Y, S.dY.Total, C.ink]] : [['City', P, S.dP.City, C.grey], ['City', Y, S.dY.City, C.city], ['Township', P, S.dP.Township, C.grey], ['Township', Y, S.dY.Township, C.twp]]).forEach(([a, yr, v, c], i) => {
       const yy = y + i * 22, bx = M + half * 0.42, bw = half * 0.36;
       txt(`${a} ${yr}`, M, yy + 9, { s: 9.5 }); doc.setFillColor(C.bar); doc.roundedRect(bx, yy, bw, 12, 4, 4, 'F');
       if (v) { doc.setFillColor(c); doc.roundedRect(bx, yy, Math.max(8, bw * v / mx), 12, 4, 4, 'F'); }
       txt(money(v), M + half, yy + 9.5, { s: 10, b: 1, a: 'right' });
     });
     y = top3; y = section('Totals', rx, half);
-    y = table(['', P, Y, 'CHANGE'], [['City', money(S.dP.City), money(S.dY.City), sgnMoney(S.dY.City - S.dP.City)], ['Township', money(S.dP.Township), money(S.dY.Township), sgnMoney(S.dY.Township - S.dP.Township)], ['Total', money(S.dP.Total), money(S.dY.Total), sgnMoney(S.dY.Total - S.dP.Total)]], { x: rx, w: half, y: y - 6, boldLast: 1 }) + 26;
+    y = table(['', P, Y, 'CHANGE'], [['City', money(S.dP.City), money(S.dY.City), sgnMoney(S.dY.City - S.dP.City)], ['Township', money(S.dP.Township), money(S.dY.Township), sgnMoney(S.dY.Township - S.dP.Township)], ['Total', money(S.dP.Total), money(S.dY.Total), sgnMoney(S.dY.Total - S.dP.Total)]].slice(one ? 2 : 0), { x: rx, w: half, y: y - 6, boldLast: 1 }) + 26;
   }
   const dn = [];
   if (S.common) dn.push(`${money(S.common)} is the most common payment. ${S.over80.Total} of ${tot} members (${pct(S.over80.Total, tot)}) paid more than $80.`);
-  if (S.mY.City && S.mY.Township) { const aC = S.dY.City / S.mY.City, aT = S.dY.Township / S.mY.Township; dn.push(`${aC >= aT ? 'City' : 'Township'} members pay a little more on average (${money(Math.max(aC, aT))} vs ${money(Math.min(aC, aT))}).`); }
-  if (P) dn.push(`City dues ${sgnMoney(S.dY.City - S.dP.City)}, Township dues ${sgnMoney(S.dY.Township - S.dP.Township)}. Overall, ${Y} is ${money(Math.abs(S.dY.Total - S.dP.Total))} ${S.dY.Total >= S.dP.Total ? 'ahead of' : 'behind'} ${P}.`);
+  if (!one && S.mY.City && S.mY.Township) { const aC = S.dY.City / S.mY.City, aT = S.dY.Township / S.mY.Township; dn.push(`${aC >= aT ? 'City' : 'Township'} members pay a little more on average (${money(Math.max(aC, aT))} vs ${money(Math.min(aC, aT))}).`); }
+  if (P) dn.push(`${one ? '' : `City dues ${sgnMoney(S.dY.City - S.dP.City)}, Township dues ${sgnMoney(S.dY.Township - S.dP.Township)}. `}Overall, ${Y} is ${money(Math.abs(S.dY.Total - S.dP.Total))} ${S.dY.Total >= S.dP.Total ? 'ahead of' : 'behind'} ${P}.`);
   if (dn.length) notes(dn);
 
   // ---- Page: streets
   newPage();
-  title('By street', `Streets that cross the City/Township line are shown once for each side. Sorted by ${Y} members.`);
-  const sh = ['STREET', 'AREA', 'HOUSEHOLDS', `${Y} MEMBERS`, 'JOINED', ...(P ? [`${P} MEMBERS`, 'CHANGE'] : []), 'MEMBERS OUT OF HOUSEHOLDS'];
+  title('By street', `${one ? '' : 'Streets that cross the City/Township line are shown once for each side. '}Sorted by ${Y} members.`);
+  const ai = one ? -1 : 1, bi = one ? 2 : 3;  // Area column, and the bold members column
+  const sh = ['STREET', ...(one ? [] : ['AREA']), 'HOUSEHOLDS', `${Y} MEMBERS`, 'JOINED', ...(P ? [`${P} MEMBERS`, 'CHANGE'] : []), 'MEMBERS OUT OF HOUSEHOLDS'];
   const maxH = Math.max(...S.streets.map(s => s.hh), 1);
-  y = table(sh, S.streets.map(s => [s.name, s.area, s.hh, s.mY, pct(s.mY, s.hh), ...(P ? [s.mP, sgn(s.mY - s.mP)] : []), '']), {
-    parse: d => { if (d.column.index === 1) d.cell.styles.halign = 'left'; if (d.section === 'body' && d.column.index === 1) d.cell.styles.textColor = AC[d.cell.raw]; if (d.section === 'body' && d.column.index === 3) d.cell.styles.fontStyle = 'bold'; if (d.column.index === sh.length - 1) d.cell.styles.cellWidth = 130; },
+  y = table(sh, S.streets.map(s => [s.name, ...(one ? [] : [s.area]), s.hh, s.mY, pct(s.mY, s.hh), ...(P ? [s.mP, sgn(s.mY - s.mP)] : []), '']), {
+    parse: d => { if (d.column.index === ai) d.cell.styles.halign = 'left'; if (d.section === 'body' && d.column.index === ai) d.cell.styles.textColor = AC[d.cell.raw]; if (d.section === 'body' && d.column.index === bi) d.cell.styles.fontStyle = 'bold'; if (d.column.index === sh.length - 1) d.cell.styles.cellWidth = 130; },
     drawCell: d => { if (d.section !== 'body' || d.column.index !== sh.length - 1) return; const s = S.streets[d.row.index], x = d.cell.x + 6, w = d.cell.width - 12, yy = d.cell.y + d.cell.height / 2 - 4;
-      doc.setFillColor(C.bar); doc.roundedRect(x, yy, w * s.hh / maxH, 8, 3, 3, 'F'); if (s.mY) { doc.setFillColor(AC[s.area]); doc.roundedRect(x, yy, Math.max(5, w * s.mY / maxH), 8, 3, 3, 'F'); } }
+      doc.setFillColor(C.bar); doc.roundedRect(x, yy, w * s.hh / maxH, 8, 3, 3, 'F'); if (s.mY) { doc.setFillColor(one ? C.ink : AC[s.area]); doc.roundedRect(x, yy, Math.max(5, w * s.mY / maxH), 8, 3, 3, 'F'); } }
   }) + 24;
   const sn = [];
-  const top2s = S.streets.slice(0, 2); if (top2s.length === 2 && tot) sn.push(`The top two lines: ${top2s.map(s => `${s.name} (${s.area}) with ${s.mY}`).join(' and ')}, ${pct(top2s[0].mY + top2s[1].mY, tot)} of all members.`);
+  const top2s = S.streets.slice(0, 2); if (top2s.length === 2 && tot) sn.push(`The top two lines: ${top2s.map(s => `${s.name}${inA(s)} with ${s.mY}`).join(' and ')}, ${pct(top2s[0].mY + top2s[1].mY, tot)} of all members.`);
   if (P) { const ch = [...S.streets].sort((a, b) => (b.mY - b.mP) - (a.mY - a.mP)); const g = ch[0], d = ch[ch.length - 1];
-    if (g && g.mY - g.mP > 0) sn.push(`Biggest gain: ${g.name} (${g.area}), ${g.mP} to ${g.mY}.` + (d && d.mY - d.mP < 0 ? ` Biggest drop: ${d.name} (${d.area}), ${d.mP} to ${d.mY}.` : '')); }
-  S.streets.filter(s => s.hh >= 5 && !s.mY).forEach(s => sn.push(`${s.name} (${s.area}) has ${s.hh} households and no ${Y} members yet.`));
+    if (g && g.mY - g.mP > 0) sn.push(`Biggest gain: ${g.name}${inA(g)}, ${g.mP} to ${g.mY}.` + (d && d.mY - d.mP < 0 ? ` Biggest drop: ${d.name}${inA(d)}, ${d.mP} to ${d.mY}.` : '')); }
+  S.streets.filter(s => s.hh >= 5 && !s.mY).forEach(s => sn.push(`${s.name}${inA(s)} has ${s.hh} households and no ${Y} members yet.`));
   if (sn.length) notes(sn);
 
   // ---- Page: follow-up lists
@@ -217,9 +223,9 @@ function draw(doc, S) {
       let yy = startY; const flow = () => { const cur = doc.getCurrentPageInfo().pageNumber; if (cur < doc.getNumberOfPages()) doc.setPage(cur + 1); else doc.addPage('letter', 'portrait'); yy = 56; };
       const sec = (t, c) => { if (yy > 720) flow(); txt(t, x, yy, { s: 11, b: 1, c }); yy += 18; };
       txt(head, x, yy, { s: 12.5, b: 1 }); doc.setDrawColor(C.line); doc.setLineWidth(1.5); doc.line(x, yy + 7, x + colW, yy + 7); yy += 28;
-      AREAS.forEach(a => {
-        sec(`${a} (${lists[a].length})`, AC[a]);
-        lists[a].forEach(h => {
+      (one ? [null] : AREAS).forEach(a => {
+        const L = a ? lists[a] : AREAS.flatMap(b => lists[b]).sort((p, q) => p.name.localeCompare(q.name)); if (a) sec(`${a} (${L.length})`, AC[a]);
+        L.forEach(h => {
           if (yy > 744) flow();
           txt(doc.splitTextToSize(h.name, colW * 0.55)[0], x, yy, { s: 9 }); txt(h.addr, x + colW, yy, { s: 9, c: C.mute, a: 'right' });
           doc.setDrawColor(C.line); doc.setLineWidth(0.5); doc.line(x, yy + 4, x + colW, yy + 4); yy += 15;

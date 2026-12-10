@@ -98,7 +98,7 @@ function fromOld(oldRows, akey) {
     const o = out.get(k), add = [];
     years.forEach(y => { const s = num(o[y]) + num(nr[y]); o[y] = s ? String(s) : ''; });
     if (envelope(nr) !== envelope(o)) add.push(`Also listed as ${envelope(nr)}`);
-    if (nr['Area'] !== o['Area']) add.push(`Was listed as both City and Township`);
+    if (nr['Area'] !== o['Area'] && !window.ONE_AREA) add.push(`Was listed as both City and Township`);
     if (nr['Notes'] && nr['Notes'] !== o['Notes']) add.push(nr['Notes']);
     o['Notes'] = [o['Notes'], ...add].filter(Boolean).join('; ');
   });
@@ -161,7 +161,8 @@ function guard(prev, next, years, akey, allowClosed) {
 
 // ---------- writing the Excel file (ExcelJS) ----------
 async function writeWorkbook(ExcelJS, rows, years, extra = [], more = {}) {
-  const ys = [...years].sort(), cols = columns(ys, extra);
+  // one area (no City/Township split, set by index.html): the Area column is left out of the file; uploads still read it if it is there
+  const ys = [...years].sort(), cols = columns(ys, extra).filter(c => !(window.ONE_AREA && c === 'Area'));
   const wb = new ExcelJS.Workbook(); wb.creator = PLC().name || 'HOA'; wb.created = new Date();
   const ws = wb.addWorksheet('Houses', { views: [{ state: 'frozen', xSplit: 1, ySplit: 1, zoomScale: 100 }], properties: { defaultRowHeight: 18 } });
   const W = { 'Property Address': 24, 'House #': 8, 'Street': 18, 'Area': 10, 'Company or Trust': 26, 'Envelope Name': 30, 'Greeting': 22, 'Mail To Street': 24, 'Mail To City': 16, 'Mail To State': 10, 'Mail To ZIP': 10, 'Email': 28, 'Phone': 15, 'New Owner Year': 13, 'For Sale': 12, 'Total': 10, 'Notes': 40, 'Updated': 12 };
@@ -197,7 +198,7 @@ async function writeWorkbook(ExcelJS, rows, years, extra = [], more = {}) {
   }
   const last = rows.length + 200, ai = cols.indexOf('Area') + 1;
   for (let r = 2; r <= last; r++) {
-    ws.getCell(r, ai).dataValidation = { type: 'list', allowBlank: true, formulae: ['"City,Township"'], showErrorMessage: true, errorTitle: 'Area', error: 'Choose City or Township.' };
+    if (ai) ws.getCell(r, ai).dataValidation = { type: 'list', allowBlank: true, formulae: ['"City,Township"'], showErrorMessage: true, errorTitle: 'Area', error: 'Choose City or Township.' };
     ys.filter(y => !closed(y)).forEach(y => { ws.getCell(r, cols.indexOf(y) + 1).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, errorTitle: 'Dues', error: 'Type the amount in dollars, like 80.' }; });
   }
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
@@ -219,7 +220,7 @@ async function writeWorkbook(ExcelJS, rows, years, extra = [], more = {}) {
   const hw = wb.addWorksheet('How to use');
   hw.getColumn(1).width = 110;
   [[(PLC().name || 'HOA') + ' homeowner list', 1], ['', 0],
-   ['One row per house. The property address, house number, street and area never change, so those cells are locked (shaded).', 0],
+   [`One row per house. The property address, ${window.ONE_AREA ? 'house number and street' : 'house number, street and area'} never change, so those cells are locked (shaded).`, 0],
    ['Owner names come from county property records and may be out of date. Fix them when you learn more.', 0],
    ['Owner 1 and Owner 2 each have a first and last name, so owners with different last names fit. Use "Company or Trust" when a company, trust or the city owns the house.', 0],
    ['Envelope Name: leave it blank and letters use the owner names. Type something only if mail should be addressed differently.', 0],

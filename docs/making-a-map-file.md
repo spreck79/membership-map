@@ -51,6 +51,7 @@ y = my(cornerLat) − my(lat)
     "example": "123 EXAMPLE ST", "streetWord": "EXAMPLE",
     "corner": [40.1234, -85.5678],
     "credits": "Photo USGS NAIP · Streets © OpenStreetMap contributors · ...",
+    "brand": "#1F4E79",
     "logo": "data:image/png;base64,..."
   }
 }
@@ -65,10 +66,10 @@ y = my(cornerLat) − my(lat)
 | `roads` | streets: name (`n`), kind (`w`: residential, tertiary, service…) and line (`p`) |
 | `water` | ponds, as outlines |
 | `lots` (optional) | each house's real lot outline, by the same address key as `houses` |
-| `areaLine` (optional) | the city/township line, as lines |
+| `areaLine` (optional) | the city/township line, as lines. Most HOAs have no such split: leave out `areaLine` and give every house the same `a` (or none), and the site hides City/Township everywhere (map, Breakdown, Mailings, reports, Excel). `place.areas: false` forces this. |
 | `lotsrc` (optional) | credit for the lot lines |
 | `base` (optional) | outlines of the lots (`lots`) and buildings (`bld`) around the neighborhood, for the drawn map style. Each one is a flat list of x, y numbers. |
-| `place` | the neighborhood: `name`, `sub` (a second line), `city`, `state`, `zip` (for the return address on letters), `example` (an example address for the forms), `streetWord` (a word most street names share, or blank), `corner`, `credits` and `logo` (a PNG as a data URL) |
+| `place` | the neighborhood: `name`, `sub` (a second line), `city`, `state`, `zip` (for the return address on letters), `example` (an example address for the forms), `streetWord` (a word most street names share, or blank), `corner`, `credits`, `logo` (a PNG as a data URL) and, optionally, `brand` (the HOA's main color as `#rrggbb`). The site's buttons, highlights, map roads, street shading and reports take this color; without `brand` it is read from the logo, and without either it stays gold. |
 
 ## Prompt for an AI assistant
 

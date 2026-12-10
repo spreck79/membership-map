@@ -28,8 +28,10 @@ window.MMPlanes = (function () {
     if (!c || !url || !D) return stop();
     const [lat, lon] = toLL(D.w / 2, D.h / 2, c);
     try {
-      const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'lat=' + lat.toFixed(4) + '&lon=' + lon.toFixed(4) + '&d=' + MILES);
-      const j = await r.json(); if (j.error) throw new Error(j.error);
+      // "sim" = pretend planes for the demo town (demo/sim-planes.js), otherwise the HOA's relay
+      const j = url === 'sim' && window.MMSimPlanes ? MMSimPlanes.get(lat, lon, MILES)
+        : await (await fetch(url + (url.includes('?') ? '&' : '?') + 'lat=' + lat.toFixed(4) + '&lon=' + lon.toFixed(4) + '&d=' + MILES)).json();
+      if (j.error) throw new Error(j.error);
       const now = performance.now(), seen = new Set();
       (j.ac || []).forEach(a => {
         const [x, y] = toXY(a.lat, a.lon, c); seen.add(a.id);
@@ -47,6 +49,7 @@ window.MMPlanes = (function () {
   function draw() {
     raf = 0; if (!on) return;
     const g = layer(), s = api.scale(), now = performance.now(), m = 1 / Math.cos(corner()[0] * RAD);
+    if (!Number.isFinite(s) || s <= 0) { raf = requestAnimationFrame(draw); return; } // the map is hidden (another tab is open): wait
     planes.forEach(p => {
       if (!p.el) {
         p.el = document.createElementNS('http://www.w3.org/2000/svg', 'g'); p.el.setAttribute('class', 'plane');
@@ -68,6 +71,7 @@ window.MMPlanes = (function () {
   function credit(show) {
     const c = document.getElementById('credit'); if (!c) return;
     let s = document.getElementById('planesCredit');
+    if (relay() === 'sim') show = false; // pretend planes need no credit
     if (show && !s) { s = document.createElement('span'); s.id = 'planesCredit'; s.textContent = ' · Planes adsb.lol (ODbL 1.0)'; c.appendChild(s); }
     if (!show && s) s.remove();
   }

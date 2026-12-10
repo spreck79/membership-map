@@ -13,7 +13,7 @@
    PICTURE: the aerial map itself, lots shaded green (member) or red (not), filling the screen.
    COLOUR and TYPE: photo greens and roofs; ledger panel in deep slate; member green, non-member red; Public Sans.
    LAYOUT: map fills the left, ledger panel on the right; stacks map-then-panel under 860px. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1417);--panel:light-dark(#ffffff,#161d21);--ink:light-dark(#151a1d,#e8ecee);--mute:light-dark(#5c666c,#93a0a7);--line:light-dark(#dde1e3,#2a343a);--yes:#1fa65a;--no:#d93b3b;--na:#8a949a;--accent:light-dark(#9a6410,#ffbd59)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1417);--panel:light-dark(#ffffff,#161d21);--ink:light-dark(#151a1d,#e8ecee);--mute:light-dark(#5c666c,#93a0a7);--line:light-dark(#dde1e3,#2a343a);--yes:#1fa65a;--no:#d93b3b;--na:#8a949a;--accent:light-dark(#9a6410,#ffbd59);--brand:#ffbd59;--on-brand:#111;--brand-hi:#ffbd59;--brand-soft:light-dark(#fff3dc,#2b2416)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -25,7 +25,7 @@ h1{font-size:clamp(22px,2.4vw,30px);line-height:1.05;margin:0;font-weight:800;te
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
 #mapwrap{position:relative;overflow:hidden;background:#33402f;touch-action:none;
   --m-ground:light-dark(#efe9dc,#161a1d);--m-lot:light-dark(#d3c9b5,#2c3338);--m-bld:light-dark(#e3d9c4,#252c31);--m-bldl:light-dark(#c2b59a,#3d464c);
-  --m-water:light-dark(#b9d2dc,#1b3442);--m-waterl:light-dark(#9fc0cd,#25475a);--m-road:light-dark(#e3a13b,#ffbd59);--m-svc:light-dark(#d8b888,#76603a);
+  --m-water:light-dark(#b9d2dc,#1b3442);--m-waterl:light-dark(#9fc0cd,#25475a);--m-road:light-dark(color-mix(in srgb,var(--brand) 30%,#a89c88),color-mix(in srgb,var(--brand-hi) 30%,#d8cfc0));--m-svc:light-dark(#d8b888,#76603a);
   --m-text:light-dark(#2b2620,#f6f2ea);--m-halo:light-dark(#efe9dc,#161a1d)}
 #mapwrap.drawn{background:var(--m-ground)}
 #base{display:none;pointer-events:none}#mapwrap.drawn #base{display:inline}#mapwrap.drawn #tiles{display:none}
@@ -39,7 +39,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
 #mapwrap.drawn .bld{stroke:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.5))}
 #view{right:66px;top:12px;display:flex;padding:4px;gap:2px}
 #view button{background:none;border:0;color:#d5dde0;min-height:40px;padding:0 14px;border-radius:9px}
-#view button:hover{background:rgba(255,255,255,.1)}#view button[aria-pressed=true]{background:#ffbd59;color:#11171a}
+#view button:hover{background:rgba(255,255,255,.1)}#view button[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
 #mapwrap.drawn .credit{color:var(--m-text);text-shadow:0 0 3px var(--m-halo),0 0 3px var(--m-halo),0 0 1px var(--m-halo)}
 @media(prefers-color-scheme:light){#mapwrap.drawn .lot{fill-opacity:.68}#mapwrap.drawn .lot.u{fill-opacity:.35}#mapwrap.drawn .lot:hover,#mapwrap.drawn .lot.sel{fill-opacity:.85}}
 :root[data-theme=light] #mapwrap.drawn .lot{fill-opacity:.68}:root[data-theme=dark] #mapwrap.drawn .lot{fill-opacity:.55}
@@ -65,9 +65,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
 #legend .bar span{display:block;height:100%;background:var(--yes);width:0;transition:width .3s}
 #legend .dues{color:#b6c2c7;font-size:14px}
 #legend .dues b{color:#fff;font-size:16px}
-#legend .sale{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}#legend .sale[hidden]{display:none}#legend .sale i{width:12px;height:12px;border-radius:3px;background:#ffbd59;flex:none}
-#salemk{pointer-events:none}#salemk rect{fill:#ffbd59;stroke:#11171a;stroke-width:1.5}#salemk text{font:800 11px "Public Sans",system-ui,sans-serif;fill:#11171a;letter-spacing:.04em}
-.forsale{display:flex;align-items:center;gap:10px;margin:12px 0 2px;font-weight:600;cursor:pointer}.forsale input{width:20px;height:20px;min-height:0;margin:0;accent-color:#e3a13b}.forsale .small{font-weight:400}
+#legend .sale{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}#legend .sale[hidden]{display:none}#legend .sale i{width:12px;height:12px;border-radius:3px;background:var(--brand);flex:none}
+#salemk{pointer-events:none}#salemk rect{fill:var(--brand);stroke:#11171a;stroke-width:1.5}#salemk text{font:800 11px "Public Sans",system-ui,sans-serif;fill:var(--on-brand);letter-spacing:.04em}
+.forsale{display:flex;align-items:center;gap:10px;margin:12px 0 2px;font-weight:600;cursor:pointer}.forsale input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--brand)}.forsale .small{font-weight:400}
 #legend label{display:flex;align-items:center;gap:8px;color:#d5dde0;font-size:13.5px;margin-top:8px;cursor:pointer}#legend input{width:18px;height:18px;min-height:0;margin:0;accent-color:#fff}
 .arealine{fill:none;stroke:#fff;stroke-width:3.5;stroke-dasharray:10 7;stroke-linecap:round;pointer-events:none}.areacase{fill:none;stroke:rgba(10,14,16,.75);stroke-width:7;stroke-linecap:round;pointer-events:none}
 .arealbl{font:800 30px "Public Sans",system-ui,sans-serif;fill:#fff;stroke:rgba(10,14,16,.8);stroke-width:5px;paint-order:stroke;letter-spacing:.04em;pointer-events:none}
@@ -102,18 +102,18 @@ label{font-size:13px;color:var(--mute);display:block}
 .empty{color:var(--mute);font-size:15px;margin:0}
 details summary{cursor:pointer;color:var(--mute);font-size:14px}
 .small{font-size:13px;color:var(--mute)}
-#drop{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#111;color:#fff;border:2px solid #FFBD59;border-radius:12px;padding:12px 20px;font:600 16px "Public Sans";display:none;z-index:9;pointer-events:none;max-width:92vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#drop{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#111;color:#fff;border:2px solid var(--brand);border-radius:12px;padding:12px 20px;font:600 16px "Public Sans";display:none;z-index:9;pointer-events:none;max-width:92vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 main[hidden],#bd[hidden],#mail[hidden],#hist[hidden]{display:none}
 .logo{width:56px;height:56px;border-radius:12px;flex:none;display:block}
-button.primary{background:#ffbd59;color:#111;border-color:#ffbd59}
-#tabs button[aria-pressed=true]{background:#111;color:#ffbd59}
+button.primary{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+#tabs button[aria-pressed=true]{background:#111;color:var(--brand-hi)}
 .ttl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px}
 #tabs{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 #tabs button{border:0;background:none;min-height:38px;padding:0 16px;border-radius:8px}
 #tabs button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 #bd,#mail,#hist{flex:1;min-height:0;overflow-y:auto;padding:24px max(3vw,16px) 48px}
 #bd>*,#mail>*,#hist>*{max-width:1120px;margin-inline:auto}
-#sync{font-size:13.5px;color:var(--mute);display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}#sync b{color:var(--ink)}#sync .dot{width:9px;height:9px;border-radius:50%;background:var(--na);display:inline-block}#sync.on .dot{background:#1fa65a}#sync.busy .dot{background:#FFBD59}#sync button{min-height:36px}
+#sync{font-size:13.5px;color:var(--mute);display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}#sync b{color:var(--ink)}#sync .dot{width:9px;height:9px;border-radius:50%;background:var(--na);display:inline-block}#sync.on .dot{background:#1fa65a}#sync.busy .dot{background:var(--brand)}#sync button{min-height:36px}
 #hist h2{font-size:26px;margin:0 0 4px}#hist .lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
 #hist .hl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 #hist .hl>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:start;padding:14px 2px;border-bottom:1px solid var(--line)}
@@ -123,13 +123,13 @@ button.primary{background:#ffbd59;color:#111;border-color:#ffbd59}
 #hist .hl button{min-height:40px}#hist .hact{display:flex;align-items:center;gap:14px}#hist .del{color:var(--no)}
 #hist .sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;min-height:40px}#hist .sw input{position:absolute;opacity:0;width:1px;height:1px}
 #hist .sw i{width:42px;height:24px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}#hist .sw i::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
-#hist .sw input:checked+i{background:#FFBD59}#hist .sw input:checked+i::after{transform:translateX(18px)}#hist .sw input:focus-visible+i{outline:2px solid #FFBD59;outline-offset:2px}#hist .sw span{width:2em}#hist .hf{display:block;margin-top:4px}#hist .hf .link{min-height:0;padding:0}#hist .empty{color:var(--mute);padding:28px 0}#hist .hfoot{margin-top:22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
+#hist .sw input:checked+i{background:var(--brand)}#hist .sw input:checked+i::after{transform:translateX(18px)}#hist .sw input:focus-visible+i{outline:2px solid var(--brand);outline-offset:2px}#hist .sw span{width:2em}#hist .hf{display:block;margin-top:4px}#hist .hf .link{min-height:0;padding:0}#hist .empty{color:var(--mute);padding:28px 0}#hist .hfoot{margin-top:22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
 #ask{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(520px,92vw);padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 #ask::backdrop{background:rgba(0,0,0,.45)}#askQ{margin:0 0 16px;font-size:16px;line-height:1.45}#askB{display:flex;flex-direction:column;gap:8px}#askB button{min-height:44px;text-align:left;padding:8px 14px}
-.dropok{outline:3px dashed #FFBD59 !important;outline-offset:3px;background:color-mix(in srgb,#FFBD59 10%,transparent) !important}
+.dropok{outline:3px dashed var(--brand) !important;outline-offset:3px;background:color-mix(in srgb,var(--brand) 10%,transparent) !important}
 .mfilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 16px;margin:8px 0 10px}.mfilters label,.blk{display:grid;gap:4px;font-size:14px;color:var(--mute);margin-bottom:10px}
 .mstreets{margin:4px 0 10px}.mstreets summary{cursor:pointer;font-weight:600;min-height:32px}.mst{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;margin:8px 0;font-size:14px}
-.mst input,.inl input,.mlist input[type=checkbox]{width:auto;min-height:0;accent-color:#c98a1c}
+.mst input,.inl input,.mlist input[type=checkbox]{width:auto;min-height:0;accent-color:var(--brand)}
 .inl{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:8px}
 .mcount{margin:8px 0}.link{min-height:0;padding:0 4px;border:0;background:none;text-decoration:underline;color:var(--accent);font-weight:600}
 .mlist{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}.mlist thead th{position:sticky;top:0;background:var(--panel);z-index:1}
@@ -149,19 +149,19 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
 .t{width:100%;border-collapse:collapse;font-size:14px}.t th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px}.t td{padding:6px;border-top:1px solid var(--line)}.t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Breakdown tab (#bd): the on-screen version of the PDF. Black and gold like the HOA logo. One card per section, no boxes inside boxes; charts: bars are dark, the one to notice is gold. */
-#bd{--bd-bar:light-dark(#232a30,#d9dfe2);--bd-on-bar:light-dark(#fff,#111);--bd-track:light-dark(#ecebe6,#252f35);--bd-pace:light-dark(#aab1b6,#5f6b72);--bd-gold:#ffbd59;--bd-goldink:light-dark(#8a5a0b,#ffbd59);--bd-soft:light-dark(#f7f5ef,#1b2327);--bd-goldsoft:light-dark(#fff3dc,#2b2416)}
+#bd{--bd-bar:light-dark(#232a30,#d9dfe2);--bd-on-bar:light-dark(#fff,#111);--bd-track:light-dark(#ecebe6,#252f35);--bd-pace:light-dark(#aab1b6,#5f6b72);--bd-gold:var(--brand);--bd-goldink:var(--accent);--bd-soft:light-dark(#f7f5ef,#1b2327);--bd-goldsoft:var(--brand-soft)}
 #bd .kick{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--bd-goldink)}
 /* hero */
 #bd .bd-hero{background:#0b0b0b;color:#f2f2f0;border-radius:16px;padding:26px 30px 22px;margin-bottom:14px;box-shadow:inset 0 4px 0 var(--bd-gold)}
 #bd .bd-top{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:20px;margin:0}
-#bd .bd-hero .kick{color:var(--bd-gold)}
+#bd .bd-hero .kick{color:var(--brand-hi)}
 #bd .bd-logo{flex:none;width:56px;height:56px;border-radius:10px}
 #bd .bd-hero .bd-h{color:#fff;font-size:clamp(24px,3vw,34px);line-height:1.15;font-weight:800;max-width:26ch;margin:0}
 #bd .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:24px 0 22px}
 #bd .kpis>div{padding:2px 20px;border-left:1px solid #2c2c2c}#bd .kpis>div:first-child{padding-left:0;border-left:0}
 #bd .kpis b{display:block;font-size:clamp(26px,3vw,36px);line-height:1.05;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
 #bd .kpis span{display:block;font-size:14px;line-height:1.35;color:#b8bec1;margin-top:6px}
-#bd .kpis em{display:block;font-style:normal;font-size:13px;font-weight:600;color:var(--bd-gold);margin-top:4px}
+#bd .kpis em{display:block;font-style:normal;font-size:13px;font-weight:600;color:var(--brand-hi);margin-top:4px}
 #bd .bd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-top:18px;border-top:1px solid #2c2c2c}
 #bd .bd-hero .yearpick{display:flex;align-items:center;gap:10px;color:#b8bec1;font-size:14px;font-weight:600}
 #bd .bd-hero .yearpick select{width:auto;min-height:42px;padding:0 10px;background:#1a1a1a;color:#fff;border:1px solid #3a3a3a;border-radius:8px;font-weight:700}
@@ -169,7 +169,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .bd-pdf-l{font-size:14px;font-weight:600;color:#b8bec1;margin-right:2px}
 #bd .bd-pdf button{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px 6px 12px;border-radius:10px;text-align:left;line-height:1.2;white-space:nowrap;background:transparent;color:#fff;border:1px solid #4a4a4a}
 #bd .bd-pdf button:hover{border-color:var(--bd-gold)}
-#bd .bd-pdf button.primary{background:var(--bd-gold);color:#111;border-color:var(--bd-gold)}
+#bd .bd-pdf button.primary{background:var(--bd-gold);color:var(--on-brand);border-color:var(--bd-gold)}
 #bd .bd-pdf button svg{flex:none}
 #bd .bd-pdf button b{display:block;font-size:15px}#bd .bd-pdf button small{display:block;font-size:12px;font-weight:500;opacity:.75}
 #bd .bd-src{margin:16px 0 0;font-size:13px;line-height:1.5;color:#8f979b;max-width:90ch}
@@ -209,7 +209,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .acts{list-style:none;margin:0;padding:0;counter-reset:a;display:grid}
 #bd .acts li{counter-increment:a;display:grid;grid-template-columns:28px minmax(0,1fr);gap:16px;align-items:start;font-size:16px;line-height:1.5;padding:14px 0;border-top:1px solid var(--line)}
 #bd .acts li:first-child{border-top:0;padding-top:2px}#bd .acts li:last-child{padding-bottom:0}
-#bd .acts li::before{content:counter(a);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:14px}
+#bd .acts li::before{content:counter(a);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:var(--on-brand);font-weight:800;font-size:14px}
 #bd .acts li span{padding-top:1px;max-width:78ch}
 /* bars */
 #bd .bars{display:grid;gap:9px}
@@ -221,7 +221,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .bar-row.hi .bt span{background:var(--bd-gold)}#bd .bar-row.hi .bv{color:var(--bd-goldink)}
 #bd .lgd{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 12px}
 #bd .lgd i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent)}
-#bd .k-mem{background:var(--bd-bar);color:var(--bd-on-bar)}#bd .k-new,#bd .k-plan{background:var(--bd-gold);color:#111}
+#bd .k-mem{background:var(--bd-bar);color:var(--bd-on-bar)}#bd .k-new,#bd .k-plan{background:var(--bd-gold);color:var(--on-brand)}
 #bd .k-lap{background:var(--no);color:#fff}#bd .k-never{background:var(--bd-track);color:var(--mute)}#bd .k-pace{background:var(--bd-pace)}
 #bd .stk-row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:12px;align-items:center;margin:10px 0;font-size:14px;font-weight:600}
 #bd .stk{display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--bd-track);gap:2px}
@@ -243,7 +243,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .plan{display:grid}
 #bd .pl{display:grid;grid-template-columns:28px minmax(0,1fr) 190px;gap:16px 24px;align-items:start;padding:20px 0;border-top:1px solid var(--line)}
 #bd .pl:first-child{border-top:0;padding-top:4px}#bd .pl:last-child{padding-bottom:0}
-#bd .pn{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:14px}
+#bd .pn{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bd-gold);color:var(--on-brand);font-weight:800;font-size:14px}
 #bd .pl:last-child .pn{background:none;color:var(--bd-goldink);box-shadow:inset 0 0 0 2px var(--bd-gold)}
 #bd .pl-t{display:block;font-size:17px;line-height:1.3;margin:2px 0 6px}
 #bd .pl p{margin:0 0 6px;font-size:14.5px;line-height:1.5;color:var(--mute)}
@@ -265,7 +265,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .sl-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;line-height:1.3}
 #bd .sl-top b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #bd .sl.chg .sl-top b{color:var(--bd-goldink)}
-#bd .sl input{display:block;min-height:30px;padding:0;margin:2px 0;border:0;background:none;accent-color:#e0a000;width:100%;cursor:pointer}
+#bd .sl input{display:block;min-height:30px;padding:0;margin:2px 0;border:0;background:none;accent-color:var(--brand);width:100%;cursor:pointer}
 #bd .sl-hint{display:block;font-size:12.5px;color:var(--mute);line-height:1.35}
 #bd #bdReset{width:100%;margin-top:8px;background:transparent}
 #bd .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -293,18 +293,18 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd details.bd-more[open] summary{margin-bottom:20px}
 /* add more information */
 #bd .gnote{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;align-items:start;padding:16px 18px;border-radius:12px;background:var(--bd-soft);margin:0 0 20px}
-#bd .gnote>b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#111;color:var(--bd-gold);font-size:16px;box-shadow:inset 0 0 0 1px #333}
+#bd .gnote>b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#111;color:var(--brand-hi);font-size:16px;box-shadow:inset 0 0 0 1px #333}
 #bd .gnote p{margin:0;font-size:14.5px;line-height:1.6}
 #bd .upl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 #bd .up{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--line);border-radius:12px}
 #bd .up-h{display:flex;align-items:center;gap:10px}
-#bd .upn{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bd-gold);color:#111;font-weight:800;font-size:13px}
+#bd .upn{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bd-gold);color:var(--on-brand);font-weight:800;font-size:13px}
 #bd .up h4{font-size:16.5px;margin:0}
 #bd .up p{margin:0;font-size:14px;line-height:1.5}
 #bd .ftag{display:inline-block;font:600 12px ui-monospace,Consolas,monospace;padding:2px 7px;border-radius:6px;background:var(--bd-track);margin-right:5px}
 #bd .ust{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--mute)}#bd .ust i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--bd-pace)}#bd .ust.ok{color:var(--ink)}#bd .ust.ok i{background:var(--yes)}
 #bd .up-acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:auto;padding-top:6px}
-#bd .up .btn{background:var(--bd-gold);color:#111;border-color:var(--bd-gold)}
+#bd .up .btn{background:var(--bd-gold);color:var(--on-brand);border-color:var(--bd-gold)}
 #bd .vtag{display:inline-block;margin:0 0 12px!important;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;color:var(--mute);background:var(--bd-track)}#bd .vtag.ok{color:var(--bd-goldink);background:var(--bd-goldsoft)}
 @media(max-width:860px){.two{grid-template-columns:1fr}
   #bd .kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}#bd .kpis>div:nth-child(3){padding-left:0;border-left:0}
@@ -324,6 +324,9 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 @media(max-width:520px){#years button{padding:0 9px;font-size:14px}#legend{min-width:0;bottom:24px;padding:10px}#legend strong{font-size:18px}.credit{font-size:11px;left:8px}#view{right:auto;left:12px;top:66px}header .actions{width:100%}header .actions>*{flex:1}}
 /* spreck79 side-quest badge: spreck79-logo in light, spreck79-logo-dark in dark */
 .sq{display:inline-flex;align-items:center;gap:8px;font:13px/1 'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:light-dark(#5E5245,#E4D8C1);text-decoration:none;white-space:nowrap}.sq svg{height:28px;width:auto;display:block}.sq-r{fill:light-dark(#9E3324,#E0735C)}.sq-o{fill:light-dark(#C08A2E,#D9A441)}.sq-s{fill:light-dark(#3E5C6B,#8FB0BF)}.sq-ls{stroke:light-dark(#3E5C6B,#8FB0BF)}.sq-lr{stroke:light-dark(#9E3324,#E0735C)}.sq-foot{display:flex;justify-content:center;padding:6px 0 2px}
+/* demo neighborhood banner: plain, in the HOA's own color */
+#demoBar{background:var(--brand-soft,var(--panel));color:var(--ink);border-bottom:1px solid var(--line);border-top:3px solid var(--brand)}#demoBar[hidden]{display:none}
+.dq-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 20px;padding:5px max(2vw,16px)}.dq-in p{margin:0;font-size:14px;line-height:1.4;flex:1 1 32em}.dq-btns{display:flex;gap:8px}.dq-btns button{min-height:32px;padding-block:0}
 #gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;padding:20px;overflow:auto}#gate[hidden]{display:none}
 .gbox{max-width:540px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}.gbox h1{margin:0 0 6px;font-size:24px}
 .gbox p{margin:10px 0}.gbox input[type=url]{width:100%;box-sizing:border-box;margin:6px 0 12px}.gerr{color:var(--no)}
@@ -343,6 +346,9 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
     <button id="signOut" hidden>Sign out</button>
   </div>
 </header>
+<div id="demoBar" hidden>
+  <div class="dq-in"><p><b>This is a demo.</b> <span id="demoWhy"></span>Willow Creek Estates is a made-up neighborhood with a <b>voluntary</b> HOA; the map shows who joined. Try anything: changes stay in this browser.</p>
+  <div class="dq-btns"><button id="demoReset">Start over</button><button id="demoLogin" class="primary">Log in</button></div></div></div>
 <main>
   <div id="mapwrap">
     <svg id="map" aria-label="Aerial map of the neighborhood with lots shaded by membership" preserveAspectRatio="xMidYMid meet">
@@ -358,7 +364,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
       <div class="bar"><span id="bar"></span></div>
       <div class="sale" id="sSaleL" hidden><i></i><span><b id="sSale">0</b> for sale</span></div>
       <div class="dues"><b id="sDues">–</b> <span id="sDuesL">dues paid</span></div>
-      <label><input type="checkbox" id="showArea" checked> City / Township line</label>
+      <label id="showAreaL"><input type="checkbox" id="showArea" checked> City / Township line</label>
     </div>
     <div id="tip"></div>
     <div class="credit" id="credit"></div>
@@ -369,7 +375,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
     <section>
       <h2>Spreadsheet</h2>
       <div id="status"></div>
-      <p class="small">Every change is saved straight to the HOA's Google Sheet, so everyone sees it. Drop the newest mailing list .xlsx anywhere on the page to replace the list (you can switch that off in History).</p>
+      <p class="small" id="saveNote">Every change is saved straight to the HOA's Google Sheet, so everyone sees it. Drop the newest mailing list .xlsx anywhere on the page to replace the list (you can switch that off in History).</p>
       <button id="reset" hidden>Discard my edits</button>
       <label class="inl" style="display:flex;margin:10px 0 0"><input type="checkbox" id="allowClosed"> Allow changes to closed years</label>
       <div id="offmap"></div>
@@ -437,7 +443,7 @@ function setRows(newRows, newYears, label, extra) {
 function save(o = {}) {
   if (G.ready && !canWrite) { G.force = true; readAll().then(applyAll).catch(() => {}); viewOnly(); return; }
   dirty = true; recordRows(o); pushRows();
-  if (G.ready) status('Saved to the HOA Google Sheet. Everyone sees it.'); renderBreakdown();
+  if (G.ready) status(G.demo ? 'Saved in this browser only. Nothing here is real.' : 'Saved to the HOA Google Sheet. Everyone sees it.'); renderBreakdown();
 }
 
 function drawYears() {
@@ -452,6 +458,8 @@ function drawArea() {
   const del = vorG.delaunay, cc = vorG.circumcenters, he = del.halfedges, tri = del.triangles, nH = D.houses.length;
   const ar = D.houses.map(h => { const rs = byKey.get(h.k); return rs ? (/^\s*t/i.test(rs[0]['Area'] || '') ? 'T' : 'C') : null; });
   let d = '';
+  // one area (no City/Township split): no line and no labels
+  if (G.oneArea) { areaD = ''; $('#area').setAttribute('d', ''); $('#areacase').setAttribute('d', ''); $('#lblC').textContent = $('#lblT').textContent = ''; return; }
   // real line: where City lots meet Township lots (township GIS), built by scratch/parcels.py
   if (D.areaLine) d = D.areaLine.map(l => 'M' + l.map(p => p[0] + ',' + p[1]).join('L')).join('');
   else for (let e = 0; e < he.length; e++) {
@@ -489,10 +497,10 @@ function tipHTML(h) {
   const rs = byKey.get(h.k);
   if (!rs) return `<b>${esc(h.k)}</b><div class="k">Not on the mailing list</div>`;
   const r0 = rs[0], m = H.mailTo(r0);
-  let s = `<b>${esc(rowAddr(r0))}</b><div class="k">${esc(H.area(r0))}</div>`;
+  let s = `<b>${esc(rowAddr(r0))}</b>${G.oneArea ? '' : `<div class="k">${esc(H.area(r0))}</div>`}`;
   s += `<div style="margin-top:6px">${esc(H.envelope(r0))}</div>`;
   if (m.away) s += `<div class="k">Mail goes to ${esc(m.street)}, ${esc(m.city)}</div>`;
-  const fs = rs.find(r => r['For Sale']); if (fs) s += `<div style="margin-top:6px;color:#ffbd59;font-weight:700">For sale since ${esc(fs['For Sale'])}</div>`;
+  const fs = rs.find(r => r['For Sale']); if (fs) s += `<div style="margin-top:6px;color:var(--brand-hi);font-weight:700">For sale since ${esc(fs['For Sale'])}</div>`;
   s += `<div class="row" style="margin-top:6px"><span class="k">Member now (${esc(latestYear())})</span><span>${num(r0[latestYear()]) > 0 ? 'Yes' : 'No'}</span></div>`;
   years.forEach(y => { const t = rs.reduce((a, r) => a + num(r[y]), 0); s += `<div class="row"><span class="k">${esc(y)} dues${H.closed(y) ? ' (closed)' : ''}</span><span>${t ? money(t) : '—'}</span></div>`; });
   const tot = rs.reduce((a, r) => a + years.reduce((b, y) => b + num(r[y]), 0), 0);
@@ -508,7 +516,7 @@ function detail(i) {
   const r = rs[0], m = H.mailTo(r), mem = rs.some(isMember), id = f => 'f_' + f.replace(/\W/g, '');
   const F = (f, l, o = {}) => `<div${o.wide ? ' class="wide"' : ''}><label for="${id(f)}">${esc(l)}</label><input id="${id(f)}" data-f="${esc(f)}" value="${esc(r[f] ?? '')}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.ro ? ' readonly class="ro"' : ''}${o.im ? ` inputmode="${o.im}"` : ''}${o.type ? ` type="${o.type}"` : ''} autocomplete="off"></div>`;
   const autoEnv = H.envelope({ ...r, 'Envelope Name': '' });
-  el.innerHTML = `<div class="card"><h3>${esc(rowAddr(r))}</h3><div class="sub">${esc(H.area(r))}</div><span class="pill" style="background:var(--${mem ? 'yes' : 'no'})">${mem ? 'Member' : 'Not a member'} · ${mode === 'Current' ? 'now' : esc(mode)}</span>
+  el.innerHTML = `<div class="card"><h3>${esc(rowAddr(r))}</h3>${G.oneArea ? '' : `<div class="sub">${esc(H.area(r))}</div>`}<span class="pill" style="background:var(--${mem ? 'yes' : 'no'})">${mem ? 'Member' : 'Not a member'} · ${mode === 'Current' ? 'now' : esc(mode)}</span>
     <label class="forsale"><input type="checkbox" id="forsale"${r['For Sale'] ? ' checked' : ''}> For sale${r['For Sale'] ? ` <span class="small">since ${esc(r['For Sale'])}</span>` : ''}</label>
     <div class="owner">
       <div style="font-weight:600">${esc(H.envelope(r))}</div>
@@ -797,7 +805,7 @@ function renderHist() {
           : `<label class="sw"><input type="checkbox" data-on="${e.id}" ${e.off ? '' : 'checked'} aria-label="${e.off ? 'Off' : 'On'}: ${esc(e.label)}"><i></i><span>${e.off ? 'Off' : 'On'}</span></label>`}
           <button class="link del" data-del="${e.id}">Delete</button></div></li>`; }).join('')}</ol>`
       : '<p class="empty">No changes yet. Edits on the map, uploads, and loading a new list will show up here.</p>'}
-    <div class="hfoot"><span>Everything is kept: every change and every original file. It is kept in the HOA Google Sheet (Change history tab), with every original file in the Drive folder. It also goes into the Excel download as its own sheet (Change history).</span></div></div>`;
+    <div class="hfoot"><span>Everything is kept: every change and every original file. ${G.demo ? 'In the demo town it lasts until you reload the page.' : 'It is kept in the HOA Google Sheet (Change history tab), with every original file in the Drive folder.'} It also goes into the Excel download as its own sheet (Change history).</span></div></div>`;
   el.querySelectorAll('[data-on]').forEach(b => b.onchange = async () => { const ok = await setOn(b.dataset.on, b.checked); if (!ok) renderHist(); });
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delChange(b.dataset.del));
   el.querySelectorAll('[data-by]').forEach(x => { x.textContent = ' · by ' + x.dataset.by; });
@@ -900,6 +908,7 @@ const dGet = (id, f) => gfetch(`${DR}/${id}?fields=${encodeURIComponent(f)}&supp
 const dMedia = id => gfetch(`${DR}/${id}?alt=media&supportsAllDrives=true`, { blob: true });
 const dMake = (name, mimeType, parent) => gfetch(`${DR}?fields=id&supportsAllDrives=true`, { method: 'POST', json: { name, mimeType, parents: [parent] } }).then(r => r.id);
 async function dUpload(parent, name, blob) {
+  if (G.demo) throw new Error('the demo town never saves files to Google Drive');
   const fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify({ name: String(name).slice(0, 200), parents: [parent] })], { type: 'application/json' }));
   fd.append('file', blob.type ? blob : new Blob([blob], { type: 'application/octet-stream' }));
   return (await gfetch(`${UP}?uploadType=multipart&fields=id&supportsAllDrives=true`, { method: 'POST', body: fd })).id;
@@ -914,7 +923,7 @@ async function folderOf(key, name) {
   if (!G.folder) throw new Error('the Sheet is not in a folder this Google account can open');
   const id = await subFolder(name, DATA_KEYS.includes(key) ? await dataFolder() : G.folder); await saveSettings({ [key]: id }); return id;
 }
-async function saveSettings(patch) { Object.assign(G.set, patch); await sClear(TABS.set); await sPut(TABS.set, 'A1', [['Setting', 'Value'], ...Object.entries(G.set).map(([k, v]) => [k, String(v ?? '')])]); }
+async function saveSettings(patch) { Object.assign(G.set, patch); if (G.demo) return demoSave(); await sClear(TABS.set); await sPut(TABS.set, 'A1', [['Setting', 'Value'], ...Object.entries(G.set).map(([k, v]) => [k, String(v ?? '')])]); }
 const settingsOf = aoa => Object.fromEntries(aoa.slice(1).filter(r => r[0]).map(r => [String(r[0]), r[1] == null ? '' : String(r[1])]));
 
 // Every write goes through one queue, in order, so two changes never cross
@@ -929,7 +938,7 @@ function failed(err) {
 }
 function syncNote(k) {
   const el = $('#sync'); if (!el) return;
-  const txt = { on: 'Saved in the HOA Google Sheet', view: 'View only', busy: 'Saving to the Google Sheet…', expired: 'Signed out' }[k] || '';
+  const txt = G.demo ? { on: 'Demo town: changes stay in this browser', view: 'Demo town', busy: 'Saving in this browser…' }[k] || '' : { on: 'Saved in the HOA Google Sheet', view: 'View only', busy: 'Saving to the Google Sheet…', expired: 'Signed out' }[k] || '';
   el.className = k === 'on' || k === 'view' ? 'on' : k === 'busy' ? 'busy' : '';
   el.innerHTML = `<i class="dot"></i><span>${esc(txt)}</span>${k === 'expired' ? ' <button id="again" class="primary">Sign in again</button>' : ''}`;
   const b = $('#again'); if (b) b.onclick = async () => { try { await getToken(''); syncNote(canWrite ? 'on' : 'view'); if (G.resume) { const r = G.resume; G.resume = null; r(); } } catch (e) { status(e.message, true); } };
@@ -939,6 +948,7 @@ const viewOnly = () => { status('You can look but not change anything. Ask the H
 // The list: one Sheet row per house. Changed houses are written on their own row (found by address, in case
 // someone sorted the Sheet); a new list, new columns or many changes rewrite the whole tab.
 async function pushRows() {
+  if (G.demo) return demoSave();
   if (!G.ready || applying || !canWrite) return;
   return job(async () => {
     const now = rows.map(r => sigOf(r, cols));
@@ -964,6 +974,7 @@ async function pushRows() {
 }
 const listFrom = () => G.set['List from'] === srcName ? null : saveSettings({ 'List from': srcName });
 function pushRecord() {
+  if (G.demo) return demoSave();
   if (!G.ready || applying || !canWrite) return;
   return job(async () => { await sClear(TABS.rec); await sPut(TABS.rec, 'A1', [H.REC_COLS, ...more.record.map(e => H.REC_COLS.map(c => String(e[c] ?? '')))]); });
 }
@@ -974,7 +985,7 @@ const histRow = e => { const d = detailOf(e), o = { ...e }; delete o.before; del
     e.kind === 'log' ? e.status || '' : e.off ? 'Off' : 'On', (e.file && e.file.name) || e.fileName || '', e.id, JSON.stringify(o)]; };
 async function histAt(id) { const ids = await sValues(TABS.hist, 'G:G'); return ids.findIndex(r => r[0] === id); }
 function pushEntry(e, file) {
-  if (!G.ready || !canWrite) return;
+  if (G.demo || !G.ready || !canWrite) return;
   return job(async () => {
     const day = stamp(e.at).slice(0, 10), json = o => new Blob([JSON.stringify(o)], { type: 'application/json' });
     if (e.before && !e.bFile) e.bFile = await dUpload(await folderOf('History copies folder', 'History copies (do not edit)'), `${day} list before - ${e.label}.json`, json(e.before));
@@ -991,7 +1002,7 @@ function pushEntry(e, file) {
   });
 }
 function dropEntry(e) {
-  if (!G.ready || !canWrite) return;
+  if (G.demo || !G.ready || !canWrite) return;
   return job(async () => {
     const n = await histAt(e.id);
     if (n > 0) await sBatch([{ deleteDimension: { range: { sheetId: G.tabIds[TABS.hist], dimension: 'ROWS', startIndex: n, endIndex: n + 1 } } }]);
@@ -1044,7 +1055,7 @@ async function applyHist(aoa) {
 }
 // Every 15 seconds (only while the page is on screen), pick up what others changed
 async function poll() {
-  if (!G.ready || document.hidden || G.busy || Date.now() < G.quietUntil) return;
+  if (G.demo || !G.ready || document.hidden || G.busy || Date.now() < G.quietUntil) return;
   const gen = G.gen;
   try { const a = await readAll(); if (G.busy || gen !== G.gen || Date.now() < G.quietUntil) return; await applyAll(a); }
   catch (e) { if (e.status === 403 || e.status === 404) { G.ready = false; gate('denied', e.message); } }
@@ -1086,7 +1097,45 @@ async function loadMap() {
   if (typeof txt !== 'string') { txt = await (await dMedia(id)).text(); await fop('readwrite', st => st.put(txt, key)); }
   return JSON.parse(txt);
 }
+// ---- The HOA's own colours: the strongest, most common colour in its logo becomes the site's accent ----
+const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mixTo = (c, t, k) => c.map((v, i) => v + (t[i] - v) * k);
+function fitTo(c, bg, need) { const t = lum(bg) > .5 ? [0, 0, 0] : [255, 255, 255]; let k = 0, o = c; while (contrast(o, bg) < need && k < 1) { k += .05; o = mixTo(c, t, k); } return o; }
+async function brandFromLogo(src, named) {
+  const root = document.documentElement.style, keys = ['--brand', '--on-brand', '--brand-hi', '--accent', '--brand-soft'];
+  keys.forEach(k => root.removeProperty(k)); window.BRAND = null;
+  const nm = /^#?[0-9a-f]{6}$/i.test(named || '') ? String(named).replace('#', '') : '';
+  if (!src && !nm) return;
+  try {
+    let c;
+    if (nm) c = [0, 2, 4].map(i => parseInt(nm.slice(i, i + 2), 16));
+    else {
+    const img = new Image(); img.src = src; await img.decode();
+    const N = 64, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, N, N); const px = x.getImageData(0, 0, N, N).data, bins = new Map();
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3]; if (a < 200) continue;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+      if (sat < .35 || mx < 60) continue;                       // skip greys, whites, near-blacks and creams
+      const k = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5), e = bins.get(k) || { n: 0, w: 0, r: 0, g: 0, b: 0 };
+      e.n++; e.w += sat; e.r += r; e.g += g; e.b += b; bins.set(k, e);
+    }
+    const top = [...bins.values()].sort((a, b) => b.w - a.w)[0]; if (!top || top.n < 12) return;
+    c = [top.r / top.n, top.g / top.n, top.b / top.n];
+    }
+    const white = [255, 255, 255], dark = [17, 17, 17];
+    const on = contrast(c, dark) >= contrast(c, white) ? '#111' : '#fff';
+    const inkL = fitTo(c, white, 4.5), inkD = fitTo(c, [22, 29, 33], 4.5), hi = fitTo(c, dark, 4.5);
+    root.setProperty('--brand', hex(c)); root.setProperty('--on-brand', on); root.setProperty('--brand-hi', hex(hi));
+    root.setProperty('--accent', `light-dark(${hex(inkL)},${hex(inkD)})`);
+    root.setProperty('--brand-soft', `light-dark(${hex(mixTo(c, white, .86))},${hex(mixTo(c, [22, 29, 33], .82))})`);
+    window.BRAND = { fill: hex(c), ink: hex(inkL), hi: hex(hi), on };      // the PDF reports use these too
+  } catch (e) { /* a logo that can't be read keeps the default colours */ }
+}
 function showPlace() {
+  brandFromLogo((window.PLACE || {}).logo, (window.PLACE || {}).brand).then(() => { if (window.MMBreakdown && MMBreakdown.setBrand) MMBreakdown.setBrand(window.BRAND); if (typeof paint === 'function' && D) try { paint(); } catch (e) {} if (typeof renderBreakdown === 'function') try { renderBreakdown(); } catch (e) {} });
   const P = window.PLACE; $('#pName').textContent = (P.name || 'HOA') + ' membership'; $('#pSub').textContent = P.sub || '';
   if (P.logo) { $('#logo').src = P.logo; $('#logo').hidden = false; }
   $('#credit').textContent = P.credits || ''; document.title = (P.name || 'HOA') + ' membership';
@@ -1097,17 +1146,19 @@ function gate(step, msg) {
   const g = $('#gate'), b = $('#gBody'); g.hidden = false;
   const who = G.user ? `<p class="small">Signed in as <b>${esc(G.user.email || G.user.name || '')}</b>. <button class="link" id="gOther">Use a different Google account</button></p>` : '';
   const err = msg ? `<p class="gerr">${esc(msg)}</p>` : '';
-  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="primary">Sign in with Google</button><p class="small"><a href="privacy.html">Privacy</a></p>`;
+  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="primary">Sign in with Google</button><p class="small">No access? <button class="link" id="gDemo">Look around a demo neighborhood</button> (this map is for voluntary HOAs) · <a href="privacy.html">Privacy</a></p>`;
   else if (step === 'connect') b.innerHTML = `${who}<p>Paste the link to the HOA's <b>Google Drive folder</b> (to set it up the first time) or to the HOA's <b>Google Sheet</b>.</p>${err}
     <input id="gLink" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"><button id="gGo" class="primary">Open</button>`;
   else if (step === 'map') b.innerHTML = `${who}<p>One more step, only once: add the HOA's <b>map file</b> (it ends in <b>-map.json</b>). It goes in the folder's Map folder, so only people with access can see the map.</p>${err}
     <label class="btn primary">Choose the map file<input id="gMap" type="file" accept=".json,application/json" hidden></label>`;
   else if (step === 'nomap') b.innerHTML = `${who}<p>The HOA has not added its map file yet. Ask whoever set up the folder to open this page once and add it.</p>`;
+  else if (step === 'denied' && !G.noDemo) return enterDemo('This Google account cannot open an HOA here.');
   else if (step === 'denied') b.innerHTML = `${who}<p class="gerr"><b>Access denied.</b> This Google account can't open the HOA's Sheet.</p><p>Ask the HOA to share its Google Drive folder with this account, or sign in with the account they shared it with.</p>
     ${msg ? `<p class="small">Google said: ${esc(msg)}</p>` : ''}<button id="gRetry" class="primary">Try again</button> <button id="gNew">Use a different Sheet or folder</button>`;
   else b.innerHTML = `${who}<p>${esc(msg || 'Loading…')}</p>`;
   const on = (id, f) => { const x = $('#' + id); if (x) x.onclick = f; };
-  on('gIn', async () => { try { await getToken(''); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gIn', async () => { try { await getToken(''); } catch (e) { return enterDemo(e.message); } try { await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gDemo', () => enterDemo());
   on('gOther', async () => { try { G.user = null; try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
   on('gRetry', () => connect(G.sheet));
   on('gNew', () => { try { localStorage.removeItem(SHEET_KEY); } catch (e) {} history.replaceState(null, '', location.pathname); gate('connect'); });
@@ -1197,8 +1248,8 @@ async function uploadMore(kind, file) {
   try {
     if (kind === 'letter') {
       await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await file.arrayBuffer(), file.name);
-      if (canWrite) { const id = await dUpload(await folderOf('Mailings folder', 'Mailings'), file.name, file); mailState.tplId = id; mailState.files = null; loadMailFiles(); }
-      status(`Letter "${file.name}" is ready in the Mailings tab${canWrite ? ', and saved in the Mailings folder for everyone' : ''}. Pick who gets it there.`); renderMail();
+      if (canWrite && !G.demo) { const id = await dUpload(await folderOf('Mailings folder', 'Mailings'), file.name, file); mailState.tplId = id; mailState.files = null; loadMailFiles(); }
+      status(`Letter "${file.name}" is ready in the Mailings tab${canWrite && !G.demo ? ', and saved in the Mailings folder for everyone' : ''}. Pick who gets it there.`); renderMail();
     } else if (kind === 'record') {
       const got = H.parseRecord(await sheetRows(file, /record|budget|money|event|mail/i)), key = e => [e.Date, e.Item, e.Type, e.Amount].join('|'), seen = new Set(more.record.map(key));
       const add = got.filter(e => !seen.has(key(e))); more.record = [...more.record, ...add].sort((a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0));
@@ -1239,6 +1290,7 @@ const mailState = {};
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', GDOC = 'application/vnd.google-apps.document';
 let mailFilesBusy = false;
 async function loadMailFiles() {
+  if (G.demo) { mailState.files = []; return; }
   if (mailFilesBusy || !G.ready) return; mailFilesBusy = true;
   try {
     const folder = await folderOf('Mailings folder', 'Mailings');
@@ -1422,6 +1474,9 @@ $('#view').addEventListener('click', e => { const b = e.target.closest('button')
 let reachPath, roadCut = [], roadEnds = [], nearArea = null, lotBand = 72;
 async function start() {
   D = G.map;
+  // one area: every house has the same City/Township and there is no line (or place.areas is false); breakdown.js and mail.js read window.ONE_AREA
+  window.ONE_AREA = G.oneArea = (D.place || {}).areas === false || (!(D.areaLine || []).length && new Set(D.houses.map(h => h.a || 'City')).size < 2);
+  $('#showAreaL').style.display = G.oneArea ? 'none' : '';
   const NS = 'http://www.w3.org/2000/svg';
   $('#tiles').innerHTML = D.tiles.map(t => `<image href="${esc(t.f)}" x="${t.x}" y="${t.y}" width="${D.tile + .6}" height="${D.tile + .6}"/>`).join('');
   const seeds = [...D.houses.map(h => h.c), ...D.others];
@@ -1478,7 +1533,42 @@ async function start() {
   if (window.MMPlanes) { if (!MMPlanes.ready) { MMPlanes.ready = true; MMPlanes.init({ svg, map: () => D, view: () => vb, scale, status, settings: () => G.set }); } else MMPlanes.refresh(); }
 }
 // Nothing loads until someone signs in with a Google account the HOA shared its folder with
-gate('signin');
+// ---------- The demo neighborhood ----------
+// Anyone who cancels the sign-in or has no access lands in a made-up town. Everything works, nothing reaches
+// Google Drive, and changes are kept only in this browser (localStorage) until "Start over".
+const DEMO_KEY = 'mm-demo-town-v2';
+function demoSave() {
+  try { localStorage.setItem(DEMO_KEY, JSON.stringify({ houses: [cols, ...rows.map(r => cols.map(c => String(r[c] ?? '')))],
+    rec: [H.REC_COLS, ...more.record.map(e => H.REC_COLS.map(c => String(e[c] ?? '')))], set: [['Setting', 'Value'], ...Object.entries(G.set).map(([k, v]) => [k, String(v ?? '')])] })); } catch (e) { console.warn('Demo town save: ' + e.message); }
+  syncNote('on');
+}
+async function enterDemo(why) {
+  if (G.started && !G.demo) return location.reload();
+  gate('wait', 'Opening the demo neighborhood…');
+  try {
+    const [map, data] = await Promise.all(['demo/demo-town.json', 'demo/demo-hoa.json'].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); })));
+    let mine = null; try { mine = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
+    const a = { houses: (mine && mine.houses) || data.houses, rec: (mine && mine.rec) || data.rec, set: (mine && mine.set) || data.set, hist: [] };
+    G.demo = true; canWrite = true; G.user = null; G.set = settingsOf(a.set); G.map = map;
+    await lib('demo/sim-planes.js');
+    Object.assign(window.PLACE, map.place || {}); showPlace();
+    if (!G.started) { G.started = true; await start(); }
+    G.ready = true; shared = true;
+    await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
+    $('#gate').hidden = true; showTab(); syncNote('on');
+    $('#saveX').hidden = false; const so = $('#signOut'); so.hidden = false; so.textContent = 'Log in'; so.onclick = demoLogin;
+    $('#demoBar').hidden = false; if (why) $('#demoWhy').textContent = why + ' ';
+    try { sessionStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
+    $('#saveNote').textContent = 'In the demo town every change stays in this browser only. Drop a mailing list .xlsx anywhere on the page to try replacing the list.';
+    status('Welcome to Willow Creek Estates, a made-up neighborhood. Click a house, try the Breakdown and Mailings tabs, change anything you like.');
+  } catch (e) { G.noDemo = true; gate('signin', (why ? why + ' ' : '') + 'The demo town could not open: ' + e.message); }
+}
+$('#demoReset').onclick = async () => { if (await ask('Start the demo town over? Your changes in this browser are wiped and the town goes back to how it started.', [['yes', 'Start over'], ['', 'Keep my changes']]) !== 'yes') return;
+  try { localStorage.removeItem(DEMO_KEY); } catch (e) {} location.reload(); };
+function demoLogin() { try { sessionStorage.removeItem(DEMO_KEY); } catch (e) {} location.href = location.pathname; }
+$('#demoLogin').onclick = demoLogin;
+let inDemo = false; try { inDemo = sessionStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}
+if (!CFG.clientId || inDemo) enterDemo(); else gate('signin');
 
 }
 </script>
