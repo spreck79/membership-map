@@ -27,8 +27,10 @@ People open the page and click **Sign in with Google**. The page shows the data 
 ## Using it
 
 1. Share the HOA's Drive folder with each board member's Google account: **Editor** to make changes, **Viewer** to look.
-2. While the sign-in setup is in Google's "testing" mode, also add each person as a **test user** in Google Cloud (up to 100 people). See [docs/moving-it.md](docs/moving-it.md).
-3. Send them the page link. **Copy link for the board** (top of the page) makes a link that opens the HOA's Sheet directly.
+2. Send them the page link. The first time they sign in, Google warns that it "hasn't verified this app": they click **Advanced**, then go on to the app, once.
+3. To remove someone, remove them from the folder's sharing.
+
+**Easter egg:** click the HOA logo 5 times, or type `planes` on the map, to see live planes flying overhead. It needs the plane relay, a small script in the HOA owner's Google account (`src/plane-relay.gs`). See [docs/moving-it.md](docs/moving-it.md).
 
 ## Running it on your own computer
 

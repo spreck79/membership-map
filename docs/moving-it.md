@@ -1,45 +1,109 @@
 # Moving it to a new owner
 
-The page has three parts, and each can move on its own:
+Everything here can be done without help, in a browser. It's all free: you never need a credit card, so skip any "free trial" or billing offers.
 
-| Part | Where it is | Who owns it |
+The page has four parts, and each one can move on its own:
+
+| Part | Where it is | What it does |
 | --- | --- | --- |
-| The page (code) | a GitHub repo, published with GitHub Pages | whoever owns the repo |
-| The sign-in key | a Google Cloud project | whoever made the project |
-| The data | a Google Drive folder | whoever owns the folder |
+| The page (code) | a GitHub repo, published with GitHub Pages | the website people open. It holds no HOA data. |
+| The sign-in key | a Google Cloud project | lets the page ask Google for access to the HOA's folder |
+| The data | a Google Drive folder | the Sheet, the map file, uploaded files and history |
+| The plane relay (optional) | a Google Apps Script in the owner's Google account | the hidden live-planes Easter egg |
 
-## The data (Drive folder) moves to someone else
+## What's in the HOA's Drive folder
 
-In Google Drive, share the folder with the new person as an **Editor**. To hand over ownership completely, use **Share → Transfer ownership**. The page keeps working, because it finds the Sheet by its link, not by who owns it.
+| Item | What it is |
+| --- | --- |
+| **HOA membership** (Google Sheet) | the house list (**Houses** tab), the HOA record, the change history and the **Settings** tab |
+| **Map** folder | the private map file: the map, aerial photos, addresses, logo, neighborhood name and the map's location |
+| **Original files** folder | each Excel list or file as it was uploaded |
+| **History copies** folder | earlier versions, kept so changes can be undone |
 
-## The page moves to someone else's GitHub
+The **Settings** tab tells the page where things are:
 
-1. They copy the repo to their own GitHub account (**Fork** on GitHub).
-2. In their copy, they open **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Their page address becomes `https://THEIR-NAME.github.io/membership-map/`.
-4. They need their own sign-in key (next section), because a key only works for the addresses it lists.
+| Setting | Value |
+| --- | --- |
+| Map file | the Drive file ID of the map file |
+| Map folder, Original files folder, History copies folder | the Drive IDs of those folders |
+| List from | the name of the last list loaded |
+| Plane relay | the Web app URL of the plane relay (optional, see below) |
 
-## Making a sign-in key (Google Cloud, about 10 minutes, free)
+The page fills these in itself. Change them only when a step below says to.
 
-You don't need a credit card. Skip any "free trial" or billing offers.
+## 1. Hand over the data (Drive folder)
 
-1. Go to `console.cloud.google.com/projectcreate` and create a project (any name).
-2. Turn on **Google Sheets API** (`console.cloud.google.com/apis/library/sheets.googleapis.com`) and **Google Drive API** (`console.cloud.google.com/apis/library/drive.googleapis.com`).
+In Google Drive, right-click the HOA's folder → **Share**:
+- To hand it over completely: add the new person as an **Editor**, then choose **Transfer ownership** next to their name.
+- Everything inside (the Sheet, the map, the files) goes with the folder. The page finds the Sheet by its ID, so it keeps working.
+
+**If you copy the folder instead of transferring it,** the copies get new IDs. Then:
+1. Open the copied Sheet's **Settings** tab and update **Map file** and the three folder IDs to the copies' IDs. A file's ID is the long code in its Drive link, after `/d/` or `/folders/`.
+2. Update `sheetId` in `site/config.js` to the copied Sheet's ID, the long code in its link after `/spreadsheets/d/`.
+
+## 2. Move the page to your own GitHub (optional)
+
+The page can stay where it is. Move it only if the old owner is going away.
+
+1. Sign in to GitHub, open the repo, and click **Fork** to copy it to your account.
+2. In your copy, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Your page address becomes `https://YOUR-NAME.github.io/membership-map/`.
+4. Make your own sign-in key (step 3), because a key only works from the addresses it lists.
+5. Edit `site/config.js` in your copy (the pencil icon on GitHub):
+   - `clientId`: your new key.
+   - `sheetId`: the HOA Sheet's ID, the long code in the Sheet's link after `/spreadsheets/d/`. Leave it empty (`''`) and the page asks for the folder or Sheet link after sign-in instead.
+6. Click **Commit changes**. The page republishes by itself in about a minute.
+
+## 3. Make a sign-in key (Google Cloud, about 15 minutes)
+
+1. Go to `console.cloud.google.com/projectcreate` and create a project (any name, e.g. "KP HOA").
+2. Turn on both APIs. Open each link and click **Enable**:
+   - `console.cloud.google.com/apis/library/sheets.googleapis.com`
+   - `console.cloud.google.com/apis/library/drive.googleapis.com`
 3. Open `console.cloud.google.com/auth/overview` and click **Get started**:
-   - **App name:** anything
+   - **App name:** anything, e.g. "KP HOA"
    - **Support and contact email:** yours
    - **Audience:** External
-4. Under **Audience → Test users**, add the Google account of everyone who will use the page (up to 100 people). **Add yourself too.** Google doesn't let the project's owner in automatically, and anyone missing from this list sees "Access blocked: … has not completed the Google verification process."
-5. Under **Clients → Create client**:
-   - Choose **Web application**.
-   - Under **Authorized JavaScript origins**, add your page's address without the folder part, like `https://THEIR-NAME.github.io`. To try it on your own computer, also add `http://localhost:8765`.
-6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`) into `site/config.js`, then commit. The page republishes by itself.
+4. Open `console.cloud.google.com/auth/branding` and fill in:
+   - **Application home page:** your page address, e.g. `https://YOUR-NAME.github.io/membership-map/`
+   - **Application privacy policy link:** the same address with `privacy.html` on the end
+   - **Authorized domains:** `YOUR-NAME.github.io`
+   - Click **Save**.
+5. Open `console.cloud.google.com/auth/audience` and click **Publish app**, then **Confirm**. (You don't need Google's paid verification.)
+6. Open **Clients → Create client**:
+   - **Application type:** Web application
+   - **Authorized JavaScript origins:** your address without the folder part, e.g. `https://YOUR-NAME.github.io`. To try it on your own computer, also add `http://localhost:8765`.
+   - Click **Create**, then copy the **Client ID** (it ends in `.apps.googleusercontent.com`) into `site/config.js` (step 2.5).
 
-People added later need two things: access to the Drive folder, and a place on the test-user list.
+Because the app is published, the first time each person signs in Google shows **"Google hasn't verified this app."** They click **Advanced → Go to (app name)**, once. That's expected: only people the HOA shares its folder with can see any data.
+
+*If you skip step 5 (the app stays in "Testing"):* add every user, yourself included, under **Audience → Test users** (up to 100). Anyone not on that list sees "Access blocked: … has not completed the Google verification process."
+
+## 4. The plane relay (optional Easter egg)
+
+Click the HOA logo 5 times (or type `planes` on the map) to show live planes flying overhead. Plane-tracking sites don't answer web pages directly, so a small script in the owner's Google account fetches the planes for the page. Without it, everything else works; only the planes are missing.
+
+1. Open `https://script.new` (signed in to the Google account that owns the HOA folder). It makes an empty script.
+2. Select all the text in the editor and replace it with the contents of [`src/plane-relay.gs`](../src/plane-relay.gs) from this repo. Click the disk icon to save, and name it e.g. "KP HOA plane relay".
+3. Click **Deploy → New deployment**. Next to **Select type**, click the gear and choose **Web app**.
+   - **Execute as:** Me
+   - **Who has access:** Anyone (this is needed so the page can call it. It only returns plane positions.)
+   - Click **Deploy**, then **Authorize access** and allow it. It only asks to fetch web pages.
+4. Copy the **Web app URL** (it ends in `/exec`).
+5. In the HOA Sheet's **Settings** tab, add a row: **Plane relay** in column A, and the URL in column B.
+
+The page needs to know where the neighborhood is to place the planes. That's the `corner` in the private map file, so it never appears in the public code.
+
+## 5. Add or remove people
+
+- **Add someone:** share the HOA's Drive folder with their Google account: **Editor** to make changes, **Viewer** to look only. Then send them the page link.
+- **Remove someone:** remove them from the folder's sharing. They're locked out right away, even if they still have the link.
 
 ## Starting fresh for another neighborhood
 
 1. Make a Drive folder for the HOA.
-2. Open the page, sign in, and paste the folder's link. The page creates the Sheet and the Map, Original files and History copies folders inside it.
-3. Add the neighborhood's map file when the page asks. It holds the map, photos, addresses and name, and has to be made for each neighborhood.
-4. Click **Load Excel file** and choose the HOA's homeowner list.
+2. Make a sign-in key (step 3), put it in `site/config.js`, and leave `sheetId` empty.
+3. Open the page, sign in, and paste the folder's link. The page creates the Sheet and the Map, Original files and History copies folders inside it.
+4. Add the neighborhood's map file when the page asks. It holds the map, photos, addresses, name and location (`corner`), and has to be made for each neighborhood.
+5. Click **Load Excel file** and choose the HOA's homeowner list.
+6. Copy the new Sheet's ID into `sheetId` in `site/config.js`, so the page opens it straight after sign-in.

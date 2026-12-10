@@ -46,6 +46,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
 .credit .cm{display:none}#mapwrap.drawn .credit .cm{display:inline}#mapwrap.drawn .credit .cp{display:none}
 #map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none}
 #map.drag{cursor:grabbing}
+#planes .pl-i{fill:#fff;stroke:#151a1d;stroke-width:1.3;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#planes .pl-t{font:600 11px/1 system-ui,sans-serif;fill:#fff;stroke:#151a1d;stroke-width:3px;paint-order:stroke;transform:translate(14px,4px)}
+#planes .far{opacity:.55}
 .lot{stroke-width:1.2;fill-opacity:.42;cursor:pointer;transition:fill-opacity .15s}
 .lot.y{fill:var(--yes);stroke:#c9f5d9}.lot.n{fill:var(--no);stroke:#ffd2d2}.lot.u{fill:var(--na);stroke:#e4e8ea;fill-opacity:.25}
 .lot:hover{fill-opacity:.62}.lot.sel{stroke:#fff;stroke-width:3.5;fill-opacity:.6}
@@ -386,6 +389,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 <script src="breakdown.js"></script>
 <script src="mail.js"></script>
 <script src="history.js"></script>
+<script src="planes.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -1144,7 +1148,7 @@ async function connect(id) {
     : canWrite ? 'Showing the HOA Google Sheet. Changes save to it for everyone.' : 'Showing the HOA Google Sheet (view only).');
   if (!G.timer) G.timer = setInterval(poll, 15000);
 }
-$('#signOut').onclick = async () => {
+$('#signOut').onclick = async () => { if (window.MMPlanes && MMPlanes.on) MMPlanes.stop();
   try { if (G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
   try { [HINT_KEY, SHEET_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
   await fop('readwrite', st => st.clear()); location.href = location.pathname;
@@ -1449,6 +1453,7 @@ async function start() {
   let v0 = 'photo'; try { v0 = localStorage.getItem(VIEWKEY) || 'photo'; } catch (e) {}
   setView(v0);
   setRows([], [], '', []);
+  if (window.MMPlanes && !MMPlanes.ready) { MMPlanes.ready = true; MMPlanes.init({ svg, map: () => D, view: () => vb, scale, status, settings: () => G.set }); }
 }
 // Nothing loads until someone signs in with a Google account the HOA shared its folder with
 gate('signin');
