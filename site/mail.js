@@ -164,6 +164,7 @@ function mergeXml(xml, list) {
   return xml.slice(0, bs) + body + sect + xml.slice(be);
 }
 async function readTemplate(buf, name) {
+  if (!buf || !buf.byteLength) throw new Error('That Word file is empty. Open it in Word, type the letter, save it, then add it again.');
   const zip = await G.JSZip.loadAsync(buf).catch(() => { throw new Error('That is not a .docx file. In Word, use File > Save As > Word Document (.docx). From Google Docs, use File > Download > Microsoft Word.'); });
   const docF = zip.file('word/document.xml'); if (!docF) throw new Error('That file has no Word document inside. Save it as a Word Document (.docx).');
   const r = prep(await docF.async('string'));
@@ -274,15 +275,19 @@ function render(el, ctx, st) {
   </section>
 
   <section class="bd-card"><h3>2. Letters</h3>
-    <p>Upload the author's letter as a Word file (.docx). Wherever it should say something different for each household, put a fill-in in curly brackets, like <code>{Greeting}</code> or <code>{Property Address}</code>. Word's own mail-merge fields work too. The letter keeps all of the author's fonts, pictures and layout.</p>
-    <p class="small">Written in Google Docs? Use File &gt; Download &gt; Microsoft Word (.docx), then upload that file.</p>
-    <div class="mrow"><label class="btn">${tpl ? 'Upload a different letter' : 'Upload letter (.docx)'}<input id="mTpl" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+    <p>Pick a letter from the HOA's <b>Mailings</b> folder in Google Drive. Any Word file (.docx) or Google Doc in that folder shows up here. Wherever a letter should say something different for each household, put a fill-in in curly brackets, like <code>{Greeting}</code> or <code>{Property Address}</code>. Word's own mail-merge fields work too. The letter keeps all of the author's fonts, pictures and layout.</p>
+    <div class="mrow"><label>Letter <select id="mPick" ${st.files ? '' : 'disabled'}>${!st.files ? '<option>Loading the Mailings folder…</option>'
+      : !st.files.length ? `<option value="">${st.filesErr ? 'Could not open the Mailings folder' : 'No letters in the Mailings folder yet'}</option>`
+      : `<option value="">Choose a letter…</option>${st.files.map(f => `<option value="${esc(f.id)}" ${f.id === st.tplId ? 'selected' : ''}>${esc(f.name)}${f.mimeType === 'application/vnd.google-apps.document' ? ' (Google Doc)' : ''}</option>`).join('')}`}</select></label>
+      <button id="mReload" title="Look in the Mailings folder again">Refresh list</button>
+      ${ctx.canWrite ? '<label class="btn">Add a letter (.docx)<input id="mTpl" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>' : ''}</div>
+    <div class="mrow">
       <button id="mStarter">Get a starter letter</button>
       ${ex ? `<button id="mTry" ${tpl ? '' : 'disabled'}>Try it on ${esc(ex.prop)} (1 letter)</button>` : ''}
       <button id="mLetters" class="primary" ${tpl && chosen.length ? '' : 'disabled'}>Download ${chosen.length} letter${chosen.length === 1 ? '' : 's'} (Word)</button></div>
     <div id="mTplInfo">${tpl ? `<p><b>${esc(tpl.name)}</b>: ${tpl.used.size ? `fills in ${[...tpl.used].map(i => `<code>{${esc(FIELDS[i][0])}}</code>`).join(' ')}` : '<span class="warn">no fill-ins found, so every letter will be the same</span>'}.</p>
       ${tpl.unknown.size ? `<p class="warn">Not recognized, left as typed: ${[...tpl.unknown].map(u => `<code>{${esc(u)}}</code>`).join(' ')}. Check the spelling against the list below.</p>` : ''}
-      ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : '<p class="small">No letter uploaded yet.</p>'}</div>
+      ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : '<p class="small">No letter chosen yet.</p>'}</div>
     <details><summary>All fill-ins, with ${ex ? `${esc(ex.prop)} as an example` : 'examples'}</summary><table class="t"><thead><tr><th>Type this</th><th>What it is</th><th>Example</th></tr></thead><tbody>
       ${FIELDS.map((f, i) => `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>`).join('')}</tbody></table></details>
   </section>
@@ -327,11 +332,14 @@ function render(el, ctx, st) {
     v.x.rs.forEach(r => { r[f] = val === auto ? '' : val; r['Updated'] = G.MMHouse.today(); }); ctx.save(); re();
   });
   // letters
-  q('#mTpl').onchange = async e => {
+  if (q('#mTpl')) q('#mTpl').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (ctx.upload) return ctx.upload('letter', f);
     try { await ctx.lib(LIBS.zip); st.tpl = await readTemplate(await f.arrayBuffer(), f.name); ctx.status(`Letter "${f.name}" is ready.`); re(); }
     catch (err) { ctx.status('Could not use that letter: ' + err.message, true); }
   };
+  if (q('#mPick')) q('#mPick').onchange = e => ctx.pickLetter && ctx.pickLetter(e.target.value);
+  if (q('#mReload')) q('#mReload').onclick = () => ctx.reloadLetters && ctx.reloadLetters();
   if (q('#mTry')) q('#mTry').onclick = async () => {
     try { if (await ctx.offer(`hoa-letter-example-${ctx.today()}.docx`, await lettersBlob(st.tpl, [ex]))) ctx.status(`Example letter for ${ex.prop} saved. Open it in Word to check the fill-ins.`); }
     catch (err) { ctx.status('Could not make the example letter: ' + err.message, true); }

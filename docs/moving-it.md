@@ -19,13 +19,14 @@ The page has four parts, and each one can move on its own:
 | **Map (do not edit)** folder | the private map file: the map, aerial photos, addresses, logo, neighborhood name and the map's location |
 | **Original files (do not edit)** folder | each Excel list or file as it was uploaded |
 | **History copies (do not edit)** folder | earlier versions, kept so changes can be undone |
+| **Mailings** folder | the HOA's letters. Every Word file (.docx) or Google Doc in it shows up in the Mailings tab's letter list. The board adds and edits letters here. |
 
 The **Settings** tab tells the page where things are:
 
 | Setting | Value |
 | --- | --- |
 | Map file | the Drive file ID of the map file |
-| Map folder, Original files folder, History copies folder | the Drive IDs of those folders |
+| Map folder, Original files folder, History copies folder, Mailings folder | the Drive IDs of those folders |
 | List from | the name of the last list loaded |
 | Plane relay | the Web app URL of the plane relay (optional, see below) |
 
@@ -38,7 +39,7 @@ In Google Drive, right-click the HOA's folder → **Share**:
 - Everything inside (the Sheet, the map, the files) goes with the folder. The page finds the Sheet by its ID, so it keeps working.
 
 **If you copy the folder instead of transferring it,** the copies get new IDs. Then:
-1. Open the copied Sheet's **Settings** tab and update **Map file** and the three folder IDs to the copies' IDs. A file's ID is the long code in its Drive link, after `/d/` or `/folders/`.
+1. Open the copied Sheet's **Settings** tab and update **Map file** and the four folder IDs to the copies' IDs. A file's ID is the long code in its Drive link, after `/d/` or `/folders/`.
 2. Update `sheetId` in `site/config.js` to the copied Sheet's ID, the long code in its link after `/spreadsheets/d/`.
 
 ## 2. Move the page to your own GitHub (optional)
@@ -103,7 +104,7 @@ The page needs to know where the neighborhood is to place the planes. That's the
 
 1. Make a Drive folder for the HOA.
 2. Make a sign-in key (step 3), put it in `site/config.js`, and leave `sheetId` empty.
-3. Open the page, sign in, and paste the folder's link. The page creates the Sheet and the Map, Original files and History copies folders inside it, each marked "(do not edit)". People edit only the Sheet, on the map page.
+3. Open the page, sign in, and paste the folder's link. The page creates the Sheet, a **Mailings** folder for letters, and the Map, Original files and History copies folders, each marked "(do not edit)". People edit the Sheet (on the map page) and the letters in Mailings.
 4. Add the neighborhood's map file when the page asks. It holds the map, photos, addresses, name and location (`corner`), and has to be made for each neighborhood: see [making-a-map-file.md](making-a-map-file.md).
 5. Open the new **HOA membership** Sheet and fill in the **Houses** tab with the homeowner list: see [house-list.md](house-list.md) and the [template](templates/hoa-membership-template.xlsx).
 6. Copy the new Sheet's ID into `sheetId` in `site/config.js`, so the page opens it straight after sign-in.

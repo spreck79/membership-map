@@ -1068,7 +1068,7 @@ async function setupFolder(folderId) {
   await sPut(TABS.rec, 'A1', [H.REC_COLS]); await sPut(TABS.hist, 'A1', [HCOLS]);
   G.set = {};
   await saveSettings({ 'About': 'Used by the HOA membership map page. Please leave this tab as it is.', 'List from': '', 'Map file': '',
-    'Map folder': await subFolder('Map (do not edit)'), 'Original files folder': await subFolder('Original files (do not edit)'), 'History copies folder': await subFolder('History copies (do not edit)') });
+    'Map folder': await subFolder('Map (do not edit)'), 'Original files folder': await subFolder('Original files (do not edit)'), 'History copies folder': await subFolder('History copies (do not edit)'), 'Mailings folder': await subFolder('Mailings') });
   return id;
 }
 // The private map file (map, photos, addresses, logo, the neighborhood's name), kept in this browser between visits
@@ -1189,8 +1189,8 @@ async function uploadMore(kind, file) {
   try {
     if (kind === 'letter') {
       await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await file.arrayBuffer(), file.name);
-      { const e = logChange({ kind: 'letter', label: `Uploaded the author's letter ${file.name}` }, file); letterId = e.id; }
-      status(`Letter "${file.name}" is ready in the Mailings tab. Pick who gets it there.`); renderMail();
+      if (canWrite) { const id = await dUpload(await folderOf('Mailings folder', 'Mailings'), file.name, file); mailState.tplId = id; mailState.files = null; loadMailFiles(); }
+      status(`Letter "${file.name}" is ready in the Mailings tab${canWrite ? ', and saved in the Mailings folder for everyone' : ''}. Pick who gets it there.`); renderMail();
     } else if (kind === 'record') {
       const got = H.parseRecord(await sheetRows(file, /record|budget|money|event|mail/i)), key = e => [e.Date, e.Item, e.Type, e.Amount].join('|'), seen = new Set(more.record.map(key));
       const add = got.filter(e => !seen.has(key(e))); more.record = [...more.record, ...add].sort((a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0));
@@ -1227,9 +1227,32 @@ function renderBreakdown() {
   $('#bd').querySelectorAll('[data-up]').forEach(i => dropOn(i.closest('.up') || i.parentElement, f => uploadMore(i.dataset.up, f)));
 }
 const mailState = {};
+// Letters for the Mailings tab: every Word file and Google Doc in the HOA's Mailings folder
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', GDOC = 'application/vnd.google-apps.document';
+let mailFilesBusy = false;
+async function loadMailFiles() {
+  if (mailFilesBusy || !G.ready) return; mailFilesBusy = true;
+  try {
+    const folder = await folderOf('Mailings folder', 'Mailings');
+    mailState.files = (await dList(`'${folder}' in parents and (mimeType = '${DOCX}' or mimeType = '${GDOC}')`)).sort((a, b) => a.name.localeCompare(b.name));
+  } catch (e) { mailState.files = []; mailState.filesErr = e.message; }
+  mailFilesBusy = false; renderMail();
+}
+async function pickLetter(id) {
+  if (!id) { mailState.tpl = null; mailState.tplId = null; renderMail(); return; }
+  const f = (mailState.files || []).find(x => x.id === id); if (!f) return;
+  status('Opening ' + f.name + '…');
+  try {
+    const blob = f.mimeType === GDOC ? await gfetch(`${DR}/${id}/export?mimeType=${encodeURIComponent(DOCX)}`, { blob: true }) : await dMedia(id);
+    await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await blob.arrayBuffer(), f.name.replace(/\.docx$/i, '') + '.docx'); mailState.tplId = id;
+    status(`Letter "${f.name}" is ready. Pick who gets it, then download the letters.`);
+  } catch (err) { status('Could not use that letter: ' + err.message, true); }
+  renderMail();
+}
 function renderMail() {
   if ($('#mail').hidden || !D) return;
-  const ctxM = { ...ctx(), latestYear, lib, offer, today, status, save, ensureCol: c => { if (!cols.includes(c)) cols.push(c); } };
+  if (mailState.files == null && !mailFilesBusy) setTimeout(loadMailFiles);
+  const ctxM = { ...ctx(), latestYear, lib, offer, today, status, save, ensureCol: c => { if (!cols.includes(c)) cols.push(c); }, pickLetter, reloadLetters: () => { mailState.files = null; loadMailFiles(); }, canWrite };
   try { const y = $('#mail').scrollTop; MMMail.render($('#mail'), ctxM, mailState); $('#mail').scrollTop = y; } catch (err) { $('#mail').textContent = 'The mailings page could not be built: ' + err.message; }
   const t = $('#mTpl'); if (t) dropOn(t.closest('section, .card, .mcard, fieldset') || t.closest('.mrow').parentElement, f => uploadMore('letter', f));
 }

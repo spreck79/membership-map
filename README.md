@@ -21,6 +21,7 @@ This code is public, but it contains **no HOA data at all**: no names, addresses
 | **Map (do not edit)** folder | The private map file: the map, photos, addresses, logo and the neighborhood's name |
 | **Original files (do not edit)** folder | Every file uploaded through the page, named with its date |
 | **History copies (do not edit)** folder | Copies of the whole list, so loading a new list can be undone |
+| **Mailings** folder | Letters: every Word file or Google Doc in it shows up in the Mailings tab's letter list |
 
 People open the page and click **Sign in with Google**. The page shows the data only if their Google account has access to that folder. Everyone else sees "access denied." Changes save straight to the Sheet, and everyone's page picks them up within about 15 seconds. You can also edit the Sheet directly in Google Sheets.
 
