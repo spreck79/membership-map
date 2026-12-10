@@ -1,5 +1,4 @@
-// Easter egg: live planes flying over the neighborhood.
-// Turn it on or off by clicking the HOA logo 5 times quickly, or by typing "planes" anywhere on the map.
+// Live planes flying over the neighborhood, always shown on the map when the HOA has a plane relay.
 // Plane positions come from adsb.lol through a small relay script the HOA deploys in its own Google account
 // (docs/moving-it.md). The relay address is the "Plane relay" row of the Sheet's Settings tab, and the map's
 // location is "corner" in the private map file, so neither is in this public code.
@@ -7,7 +6,7 @@ window.MMPlanes = (function () {
   const R = 6378137, RAD = Math.PI / 180, POLL = 10000, MILES = 10;
   const mx = lon => lon * RAD * R, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) * R;
   const ICON = 'M0,-11 L1.7,-3.5 L10,1.6 L10,3.8 L1.7,1.6 L1.3,7.4 L3.8,9.5 L3.8,11 L0,10 L-3.8,11 L-3.8,9.5 L-1.3,7.4 L-1.7,1.6 L-10,3.8 L-10,1.6 L-1.7,-3.5 Z';
-  let api, on = false, timer = 0, raf = 0, planes = new Map(), clicks = 0, clickT = 0, typed = '';
+  let api, on = false, timer = 0, raf = 0, planes = new Map(), warned = false;
 
   const corner = () => { const c = (window.PLACE || {}).corner; return Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) ? c : null; };
   const relay = () => String((api.settings() || {})['Plane relay'] || '').trim();
@@ -26,7 +25,7 @@ window.MMPlanes = (function () {
     if (!on) return;
     if (document.hidden) { timer = setTimeout(poll, POLL); return; }
     const c = corner(), url = relay(), D = api.map();
-    if (!c || !url || !D) return stop(!c ? 'This map file has no location, so planes can’t be placed.' : !url ? 'Planes need the plane relay set up first (see docs/moving-it.md).' : '');
+    if (!c || !url || !D) return stop();
     const [lat, lon] = toLL(D.w / 2, D.h / 2, c);
     try {
       const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'lat=' + lat.toFixed(4) + '&lon=' + lon.toFixed(4) + '&d=' + MILES);
@@ -40,7 +39,8 @@ window.MMPlanes = (function () {
       });
       planes.forEach((p, id) => { if (!seen.has(id)) { p.el && p.el.remove(); planes.delete(id); } });
       if (!raf) raf = requestAnimationFrame(draw);
-    } catch (e) { api.status('Couldn’t get planes right now: ' + e.message, true); }
+      warned = false;
+    } catch (e) { if (!warned) { warned = true; console.warn('Live planes: ' + e.message); } }
     timer = setTimeout(poll, POLL);
   }
 
@@ -67,32 +67,27 @@ window.MMPlanes = (function () {
     raf = requestAnimationFrame(draw);
   }
 
+  // The plane data is adsb.lol's, under the Open Database License (ODbL 1.0), which asks for this credit
+  function credit(show) {
+    const c = document.getElementById('credit'); if (!c) return;
+    let s = document.getElementById('planesCredit');
+    if (show && !s) { s = document.createElement('span'); s.id = 'planesCredit'; s.textContent = ' · Planes adsb.lol (ODbL 1.0)'; c.appendChild(s); }
+    if (!show && s) s.remove();
+  }
   function start() {
-    if (!api || !api.map()) return;
+    credit(true);
+    if (on || !api || !api.map()) return;
     on = true; layer().style.display = '';
-    api.status('✈ Planes on. Live planes within ' + MILES + ' miles, updated every 10 seconds. Click the logo 5 times to turn them off.');
     poll();
   }
-  function stop(why) {
+  function stop() {
     on = false; clearTimeout(timer); cancelAnimationFrame(raf); raf = 0;
     planes.forEach(p => p.el && p.el.remove()); planes.clear();
     const g = document.getElementById('planes'); if (g) g.style.display = 'none';
-    api && api.status(why || 'Planes off.', !!why);
+    credit(false);
   }
-  const toggle = () => (on ? stop() : start());
-
-  function init(a) {
-    api = a;
-    const logo = document.getElementById('logo');
-    logo && logo.addEventListener('click', () => {
-      clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 1500);
-      if (++clicks >= 5) { clicks = 0; toggle(); }
-    });
-    document.addEventListener('keydown', e => {
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.key.length !== 1) return;
-      typed = (typed + e.key.toLowerCase()).slice(-6);
-      if (typed === 'planes') { typed = ''; toggle(); }
-    });
-  }
-  return { init, toggle, stop, get on() { return on; } };
+  // Planes show whenever this HOA has a plane relay and a map with a location
+  function refresh() { if (api && api.map() && corner() && relay()) start(); else stop(); }
+  function init(a) { api = a; refresh(); }
+  return { init, refresh, stop, get on() { return on; } };
 })();

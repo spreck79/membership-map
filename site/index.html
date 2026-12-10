@@ -1453,7 +1453,7 @@ async function start() {
   let v0 = 'photo'; try { v0 = localStorage.getItem(VIEWKEY) || 'photo'; } catch (e) {}
   setView(v0);
   setRows([], [], '', []);
-  if (window.MMPlanes && !MMPlanes.ready) { MMPlanes.ready = true; MMPlanes.init({ svg, map: () => D, view: () => vb, scale, status, settings: () => G.set }); }
+  if (window.MMPlanes) { if (!MMPlanes.ready) { MMPlanes.ready = true; MMPlanes.init({ svg, map: () => D, view: () => vb, scale, status, settings: () => G.set }); } else MMPlanes.refresh(); }
 }
 // Nothing loads until someone signs in with a Google account the HOA shared its folder with
 gate('signin');

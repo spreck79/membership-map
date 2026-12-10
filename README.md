@@ -30,7 +30,7 @@ People open the page and click **Sign in with Google**. The page shows the data 
 2. Send them the page link. The first time they sign in, Google warns that it "hasn't verified this app": they click **Advanced**, then go on to the app, once.
 3. To remove someone, remove them from the folder's sharing.
 
-**Easter egg:** click the HOA logo 5 times, or type `planes` on the map, to see live planes flying overhead. It needs the plane relay, a small script in the HOA owner's Google account (`src/plane-relay.gs`). See [docs/moving-it.md](docs/moving-it.md).
+**Live planes:** planes flying over the neighborhood show on the map, through a small relay script in the HOA owner's Google account (`src/plane-relay.gs`). See [docs/moving-it.md](docs/moving-it.md).
 
 ## Running it on your own computer
 
@@ -52,4 +52,4 @@ See [docs/moving-it.md](docs/moving-it.md).
 
 ## License
 
-The code is MIT licensed: see [LICENSE](LICENSE). The spreck79 name, logos, icons, banners and lettering are not covered by the license; all rights reserved. Map credits for each neighborhood are kept in its private map file and shown on the map.
+The code is MIT licensed: see [LICENSE](LICENSE). The spreck79 name, logos, icons, banners and lettering are not covered by the license; all rights reserved. Map credits for each neighborhood are kept in its private map file and shown on the map. Live plane data comes from [adsb.lol](https://www.adsb.lol/) under the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/), credited on the map.

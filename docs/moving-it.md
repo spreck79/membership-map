@@ -9,7 +9,7 @@ The page has four parts, and each one can move on its own:
 | The page (code) | a GitHub repo, published with GitHub Pages | the website people open. It holds no HOA data. |
 | The sign-in key | a Google Cloud project | lets the page ask Google for access to the HOA's folder |
 | The data | a Google Drive folder | the Sheet, the map file, uploaded files and history |
-| The plane relay (optional) | a Google Apps Script in the owner's Google account | the hidden live-planes Easter egg |
+| The plane relay (optional) | a Google Apps Script in the owner's Google account | shows live planes flying over the map |
 
 ## What's in the HOA's Drive folder
 
@@ -79,9 +79,9 @@ Because the app is published, the first time each person signs in Google shows *
 
 *If you skip step 5 (the app stays in "Testing"):* add every user, yourself included, under **Audience → Test users** (up to 100). Anyone not on that list sees "Access blocked: … has not completed the Google verification process."
 
-## 4. The plane relay (optional Easter egg)
+## 4. The plane relay (optional)
 
-Click the HOA logo 5 times (or type `planes` on the map) to show live planes flying overhead. Plane-tracking sites don't answer web pages directly, so a small script in the owner's Google account fetches the planes for the page. Without it, everything else works; only the planes are missing.
+Planes flying over the neighborhood show on the map by themselves. Plane-tracking sites don't answer web pages directly, so a small script in the owner's Google account fetches the planes for the page. Without it, everything else works; only the planes are missing.
 
 1. Open `https://script.new` (signed in to the Google account that owns the HOA folder). It makes an empty script.
 2. Select all the text in the editor and replace it with the contents of [`src/plane-relay.gs`](../src/plane-relay.gs) from this repo. Click the disk icon to save, and name it e.g. "KP HOA plane relay".
