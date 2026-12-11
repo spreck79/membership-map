@@ -9,8 +9,18 @@ const tc = s => sp(s).toLowerCase().replace(/(^|[\s\-'(])[a-z]/g, c => c.toUpper
 const CO = /\b(LLC|L\.L\.C|INC|TRUST|CITY OF|CHURCH|ASSOC|ASSOCIATION|COMPANY|CORP|BANK|HOLDINGS|PROPERTIES|ESTATE)\b/i;
 const coCase = s => tc(s).replace(/\b(Llc|Inc|Lp|Llp|Pc|Pllc)\b/g, m => m.toUpperCase()).replace(/\b(Of|And|The)\b/g, (m, w, i) => i ? m.toLowerCase() : m);
 // The example house for fill-ins and the test letter comes from the private map file
-const EXAMPLE = () => (window.PLACE || {}).example || '';
-const LIBS = { zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js' };
+// the house used in examples and the letter preview: Settings tab "Example house", else the map file's example
+// small line icons for the letter buttons
+const ICON = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  edit: ICON('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  open: ICON('<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'),
+  down: ICON('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>'),
+  trash: ICON('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'),
+  refresh: ICON('<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/>')
+};
+const EXAMPLE = () => String((G.MMSettings || {})['Example house'] || (window.PLACE || {}).example || '').trim().toUpperCase();
+const LIBS = { zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', preview: 'https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js' };
 
 // ---------- names: the list stores them in a county format; turn them into envelope names ----------
 function cleanName(r) {
@@ -58,7 +68,6 @@ const FIELDS = [
   ['Mail To State', 'State their mail goes to', ['mailtostate', 'state'], v => col(v, 'Mail To State')],
   ['Mail To ZIP', 'ZIP their mail goes to', ['mailtozip', 'zip', 'zipcode', 'postalcode'], v => col(v, 'Mail To ZIP')],
   ['For Sale', 'From the list', ['forsale', 'sale'], v => col(v, 'For Sale')],
-  ['House Size', 'Roof area from the map, about', ['housesize', 'size', 'sqft', 'squarefeet'], v => v.x.size ? `about ${Math.round(v.x.size / 100) * 100} sq ft` : ''],
   ['Notes', 'Notes from the list', ['notes', 'note', 'comments'], v => col(v, 'Notes')],
   ['Last Updated', 'When the row was last changed', ['lastupdated', 'updated'], v => col(v, 'Updated')]
 ];
@@ -198,7 +207,7 @@ async function readTemplate(buf, name) {
   const r = prep(await docF.async('string'));
   const hf = []; for (const f of Object.keys(zip.files).filter(n => /^word\/(header|footer)\d*\.xml$/.test(n))) { const s = await zip.file(f).async('string'); if (/\{[^{}<]{1,40}\}|MERGEFIELD/.test(s)) hf.push(f); }
   const st = zip.file('word/settings.xml'); if (st) zip.file('word/settings.xml', (await st.async('string')).replace(/<w:mailMerge>[\s\S]*?<\/w:mailMerge>/, ''));
-  return { zip, xml: r.xml, used: r.used, unknown: r.unknown, name, hf };
+  return { zip, xml: r.xml, used: r.used, unknown: r.unknown, name, hf, raw: buf.slice(0) }; // raw: the letter as written, for 'Download this letter'
 }
 async function lettersBlob(tpl, list) {
   tpl.zip.file('word/document.xml', mergeXml(tpl.xml, list));
@@ -274,16 +283,56 @@ function render(el, ctx, st) {
   const stNames = [...new Set(list.map(v => v.street2))].sort();
   const stCount = n => list.filter(v => v.street2 === n && g[2](v.x, M.base)).length;
   const sh = st.sheet === 'custom' ? st.custom : SHEETS[st.sheet], rsh = st.rsheet === 'custom' ? st.custom : SHEETS[st.rsheet];
-  const tpl = st.tpl, ex = list.find(v => v.k === EXAMPLE()) || chosen[0] || list[0];
+  const tpl = st.tpl, ex = list.find(v => v.k === st.exK) || list.find(v => v.k === EXAMPLE()) || chosen[0] || list[0];
   const res = st.resident ?? st.group === 'newowners'; // welcome mail: on unless turned off
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const sheetOpts = Object.entries(SHEETS).map(([k, s]) => [k, s.name]);
   const cust = (on) => on ? `<div class="mcustom">${[['w', 'Label width (in)'], ['h', 'Label height (in)'], ['cols', 'Labels across'], ['rows', 'Labels down'], ['top', 'Top margin (in)'], ['left', 'Left margin (in)'], ['gx', 'Gap between columns (in)'], ['gy', 'Gap between rows (in)']].map(([k, l]) => `<label>${l}<input type="number" step="any" min="0" data-c="${k}" value="${st.custom[k]}"></label>`).join('')}</div>` : '';
+  // downloads go out sorted by the owner's last name (companies by their name)
+  const LAST = FIELDS.findIndex(f => f[0] === 'Owner 1 Last');
+  const lastOf = v => String((LAST >= 0 && v.vals[LAST]) || v.name || '').toLowerCase();
+  const sorted = [...chosen].sort((a, b) => lastOf(a).localeCompare(lastOf(b)) || String(a.name).localeCompare(String(b.name)) || String(a.prop).localeCompare(String(b.prop)));
+  const n = chosen.length, hh = `${n} household${n === 1 ? '' : 's'}`;
   el.innerHTML = `
-  <div class="bd-top"><div><h2 class="bd-h">Mailings</h2><p class="small">Choose who to write to. Then make letters from the author's Word file, print labels, or download the list.</p></div>
-    <label class="yearpick">Dues year ${sel('mYear', ctx.years.map(y => [y, y]), Y)}</label></div>
+  <div class="bd-top"><div><h2 class="bd-h">Mailings</h2><p class="small">Write the letter with fill-ins, add it here, choose who gets it, then download letters and labels.</p></div></div>
 
-  <section class="bd-card"><h3>1. Who gets it</h3>
+  <section class="bd-card"><h3>Fill-ins for your letter</h3>
+    <div class="myear"><label>Dues year ${sel('mYear', ctx.years.map(y => [y, y]), Y)}</label>
+      <label>Example house <input id="mEx" type="search" list="mExList" value="${ex ? esc(ex.prop) : ''}" placeholder="Type an address or owner" autocomplete="off"></label>
+      <datalist id="mExList">${[...list].sort((a, b) => String(a.prop).localeCompare(String(b.prop), undefined, { numeric: true })).map(v => `<option value="${esc(v.prop)}">${esc(v.name)}</option>`).join('')}</datalist>
+      <p class="small">The year this mailing is about: fill-ins like <code>{Year}</code> and <code>{Paid This Year}</code> use it, and so do the groups in step 2. The example house is shown in the fill-in list and the letter preview.</p></div>
+    <p>Write the letter in Word or Google Docs. Wherever it should say something different for each household, type a fill-in in curly brackets, like <code>{Greeting}</code> or <code>{Property Address}</code>. Everything else (fonts, pictures, layout) stays exactly as written.</p>
+    <details id="mFill" class="mfill" ${st.fillOpen ? 'open' : ''}><summary><b>${st.fillOpen ? 'Hide' : 'Show'} all ${FIELDS.filter(noArea).length + ctx.years.length} fill-ins</b><span>${ex ? `with ${esc(ex.prop)} as the example` : 'with examples'}</span></summary><table class="t"><thead><tr><th>Type this</th><th>What it is</th><th>Example</th></tr></thead><tbody>
+      ${FIELDS.map((f, i) => noArea(f) ? `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>` : '').join('')}
+      ${ctx.years.slice().sort().map(yr => `<tr><td><code>{Paid ${esc(yr)}}</code></td><td class="small">Amount paid for ${esc(yr)}</td><td>${ex && ex.byYear[yr] ? money(ex.byYear[yr]) : ''}</td></tr>`).join('')}</tbody></table></details>
+  </section>
+
+  <section class="bd-card"><h3>1. ${ctx.canWrite ? 'Your letter' : 'Pick a letter'}</h3>
+    <div class="mletter">
+      <label class="mdrop" id="mDrop"><input id="mTpl" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+        <b>Drag your letter here</b><span>or click to choose it (a Word .docx file)</span>
+        ${tpl ? `<span class="mdrop-now">Now using: <b>${esc(tpl.name)}</b></span>` : ''}</label>
+      ${tpl ? `<button type="button" class="mthumb" id="mThumb" title="See it bigger"><div class="mthumb-in" id="mThumbIn"><span class="small">Making the preview…</span></div><span class="mthumb-cap">${ex ? `As ${esc(ex.prop)} gets it` : 'Preview'}<br><b>Click to see it bigger</b></span></button>` : ''}
+    </div>
+    <div class="mrow"><label>${ctx.canWrite ? 'Or pick a letter' : 'Letter'} <select id="mPick"><option value="">Choose a letter…</option>
+      ${st.files && st.files.length ? '' : `<option value="__starter" ${st.tplId === '__starter' ? 'selected' : ''}>Starter letter (a sample with the most-used fill-ins)</option>`}
+      ${!st.files ? '<option disabled>Loading saved letters…</option>'
+      : !st.files.length ? `<option disabled>${st.filesErr ? 'Could not load the saved letters' : 'No saved letters yet'}</option>`
+      : `<optgroup label="Saved letters">${st.files.map(f => `<option value="${esc(f.id)}" ${f.id === st.tplId ? 'selected' : ''}>${esc(f.name)}${f.mimeType === 'application/vnd.google-apps.document' ? ' (Google Doc)' : ''}</option>`).join('')}</optgroup>`}</select></label>
+      ${ctx.canWrite && (st.files || []).some(f => f.id === st.tplId) ? `<a id="mEdit" class="btn mic" href="https://docs.google.com/document/d/${encodeURIComponent(st.tplId)}/edit?rtpof=true" target="_blank" rel="noopener" title="Edit this letter in Google Docs (new tab)" aria-label="Edit this letter">${IC.edit}</a>` : ''}
+      ${!ctx.canWrite && tpl ? `<button id="mView" class="mic" title="See this letter" aria-label="See this letter">${IC.open}</button>` : ''}
+      ${tpl && tpl.raw ? `<button id="mGet" class="mic" title="Download this letter, to change it in Word" aria-label="Download this letter">${IC.down}</button>` : ''}
+      ${ctx.canWrite && st.tplId && (st.files || []).some(f => f.id === st.tplId) ? `<button id="mDel" class="mic" title="Delete this letter for everyone" aria-label="Delete this letter">${IC.trash}</button>` : ''}
+      <button id="mReload" class="mic" title="Refresh: load the newest version of the letters" aria-label="Refresh">${IC.refresh}</button></div>
+    ${(st.files || []).some(f => f.id === st.tplId) && ctx.canWrite ? '<p class="small">Edited the letter in Google Docs? Click the refresh button ↻ here to use the new version.</p>' : ''}
+    <div id="mTplInfo">${tpl ? `<p class="small">${tpl.used.size ? `Fills in ${[...tpl.used].map(i => `<code>{${esc(String(i)[0] === 'y' ? 'Paid ' + String(i).slice(1) : FIELDS[i][0])}}</code>`).join(' ')}.` : '<span class="warn">No fill-ins found, so every letter will be the same.</span>'}</p>
+      ${tpl.unknown.size ? `<p class="warn">Not recognized, left as typed: ${[...tpl.unknown].map(u => `<code>{${esc(u)}}</code>`).join(' ')}. Check the spelling against the fill-ins above.</p>` : ''}
+      ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : ''}</div>
+    <dialog id="mBig" class="mbig"><div class="mbig-bar"><b>${tpl ? esc(tpl.name) : ''}</b>${ex ? `<span class="small"> as ${esc(ex.prop)} gets it</span>` : ''}<button id="mBigX" class="primary">Close</button></div><div id="mBigIn" class="mbig-in"></div></dialog>
+  </section>
+
+  <section class="bd-card"><h3>2. Who gets it</h3>
+    <label class="mfind">Search <input id="mFind" type="search" value="${esc(st.find || '')}" placeholder="Type a name, street or address" autocomplete="off"> <span id="mFindN" class="small"></span></label>
     <div class="mfilters">
       <label>Group ${sel('mGroup', GROUPS.map(q => [q[0], q[1](Y, P, M.base)]), st.group)}</label>
       ${ONE() ? '' : `<label>Area ${sel('mArea', [['', 'City and Township'], ['City', 'City only'], ['Township', 'Township only']], st.area)}</label>`}
@@ -292,75 +341,65 @@ function render(el, ctx, st) {
     <details class="mstreets" ${st.openSt ? 'open' : ''}><summary>Streets: ${st.streets ? `${st.streets.size} chosen` : 'all streets'}</summary>
       <div class="mst">${stNames.map(n => `<label><input type="checkbox" data-st="${esc(n)}" ${!st.streets || st.streets.has(n) ? 'checked' : ''}> ${esc(n)} <span class="small">(${stCount(n)})</span></label>`).join('')}</div>
       <p><button id="mStAll">All streets</button> <button id="mStNone">No streets</button></p></details>
-    <p class="mcount"><b>${chosen.length} household${chosen.length === 1 ? '' : 's'}</b> chosen${pool.length > chosen.length ? `, ${pool.length - chosen.length} left out by hand <button id="mBack" class="link">put them back</button>` : ''}.
+    <p class="mcount"><b>${hh}</b> chosen${pool.length > chosen.length ? `, ${pool.length - chosen.length} left out by hand <button id="mBack" class="link">put them back</button>` : ''}.
       ${flagged ? `<label class="inl"><input type="checkbox" id="mOnlyFlag" ${st.onlyFlag ? 'checked' : ''}> Show only the ${flagged} name${flagged === 1 ? '' : 's'} to check</label>` : ''}</p>
     <div class="mlist"><table class="t"><thead><tr><th><input type="checkbox" id="mAll" ${chosen.length === pool.length ? 'checked' : ''} aria-label="Choose everyone"></th><th>Name on the envelope</th><th>Greeting</th><th>Mailing address</th><th>Property</th><th>Status</th></tr></thead><tbody>
-    ${shown.map(v => `<tr${st.out.has(v.k) ? ' class="off"' : ''}><td><input type="checkbox" data-k="${esc(v.k)}" ${st.out.has(v.k) ? '' : 'checked'} aria-label="Include ${esc(v.prop)}"></td>
-      <td><input class="mi" data-k="${esc(v.k)}" data-f="Envelope Name" value="${esc(v.name)}" aria-label="Name for ${esc(v.prop)}">${v.flag ? `<div class="flag">⚠ ${esc(v.flag)}</div>` : ''}</td>
-      <td><input class="mi" data-k="${esc(v.k)}" data-f="Greeting" value="${esc(v.greet)}" aria-label="Greeting for ${esc(v.prop)}"></td>
+    ${shown.map(v => `<tr data-s="${esc([v.name, v.greet, v.street, v.city, v.prop, v.status].join(' ').toLowerCase())}"${st.out.has(v.k) ? ' class="off"' : ''}><td><input type="checkbox" data-k="${esc(v.k)}" ${st.out.has(v.k) ? '' : 'checked'} aria-label="Include ${esc(v.prop)}"></td>
+      <td>${ctx.canWrite ? `<input class="mi" data-k="${esc(v.k)}" data-f="Envelope Name" value="${esc(v.name)}" aria-label="Name for ${esc(v.prop)}">` : esc(v.name)}${v.flag ? `<div class="flag">⚠ ${esc(v.flag)}</div>` : ''}</td>
+      <td>${ctx.canWrite ? `<input class="mi" data-k="${esc(v.k)}" data-f="Greeting" value="${esc(v.greet)}" aria-label="Greeting for ${esc(v.prop)}">` : esc(v.greet)}</td>
       <td>${esc(v.street)}<br><span class="small">${esc(v.city)}</span></td><td>${esc(v.prop)}${ONE() ? '' : `<br><span class="small">${esc(v.area)}</span>`}</td><td class="small">${esc(v.status)}</td></tr>`).join('') || '<tr><td colspan="6">Nobody matches these choices.</td></tr>'}
     </tbody></table></div>
-    <p class="small">Untick anyone to leave them out. Fix a name or greeting by typing over it. Fixes are saved in the "Envelope Name" and "Greeting" columns of the Excel file. Greetings say "Dear Neighbor" unless you type one in.</p>
+    <p class="small">Untick anyone to leave them out.${ctx.canWrite ? '' : ' (View only: names and greetings can be changed by people with edit access.)'}${ctx.canWrite ? ` Fix a name or greeting by typing over it. Fixes are saved in the "Envelope Name" and "Greeting" columns of the Excel file. Greetings say "Dear Neighbor" unless you type one in.` : ''}</p>
   </section>
 
-  <section class="bd-card"><h3>2. Letters</h3>
-    <p>Pick a letter from the HOA's <b>Mailings</b> folder in Google Drive. Any Word file (.docx) or Google Doc in that folder shows up here. Wherever a letter should say something different for each household, put a fill-in in curly brackets, like <code>{Greeting}</code> or <code>{Property Address}</code>. Word's own mail-merge fields work too. The letter keeps all of the author's fonts, pictures and layout.</p>
-    <div class="mrow"><label>Letter <select id="mPick" ${st.files ? '' : 'disabled'}>${!st.files ? '<option>Loading the Mailings folder…</option>'
-      : !st.files.length ? `<option value="">${st.filesErr ? 'Could not open the Mailings folder' : 'No letters in the Mailings folder yet'}</option>`
-      : `<option value="">Choose a letter…</option>${st.files.map(f => `<option value="${esc(f.id)}" ${f.id === st.tplId ? 'selected' : ''}>${esc(f.name)}${f.mimeType === 'application/vnd.google-apps.document' ? ' (Google Doc)' : ''}</option>`).join('')}`}</select></label>
-      <button id="mReload" title="Look in the Mailings folder again">Refresh list</button>
-      ${ctx.canWrite ? '<label class="btn">Add a letter (.docx)<input id="mTpl" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>' : ''}</div>
-    <div class="mrow">
-      <button id="mStarter">Get a starter letter</button>
-      ${ex ? `<button id="mTry" ${tpl ? '' : 'disabled'}>Try it on ${esc(ex.prop)} (1 letter)</button>` : ''}
-      <button id="mLetters" class="primary" ${tpl && chosen.length ? '' : 'disabled'}>Download ${chosen.length} letter${chosen.length === 1 ? '' : 's'} (Word)</button></div>
-    <div id="mTplInfo">${tpl ? `<p><b>${esc(tpl.name)}</b>: ${tpl.used.size ? `fills in ${[...tpl.used].map(i => `<code>{${esc(String(i)[0] === 'y' ? 'Paid ' + String(i).slice(1) : FIELDS[i][0])}}</code>`).join(' ')}` : '<span class="warn">no fill-ins found, so every letter will be the same</span>'}.</p>
-      ${tpl.unknown.size ? `<p class="warn">Not recognized, left as typed: ${[...tpl.unknown].map(u => `<code>{${esc(u)}}</code>`).join(' ')}. Check the spelling against the list below.</p>` : ''}
-      ${tpl.hf.length ? '<p class="warn">The header or footer has fill-ins. Those are not filled in; put them in the body of the letter instead.</p>' : ''}` : '<p class="small">No letter chosen yet.</p>'}</div>
-    <details><summary>All fill-ins, with ${ex ? `${esc(ex.prop)} as an example` : 'examples'}</summary><table class="t"><thead><tr><th>Type this</th><th>What it is</th><th>Example</th></tr></thead><tbody>
-      ${FIELDS.map((f, i) => noArea(f) ? `<tr><td><code>{${esc(f[0])}}</code></td><td class="small">${esc(f[1])}</td><td>${ex ? esc(ex.vals[i]).replace(/\n/g, '<br>') : ''}</td></tr>` : '').join('')}
-      ${ctx.years.slice().sort().map(yr => `<tr><td><code>{Paid ${esc(yr)}}</code></td><td class="small">Amount paid for ${esc(yr)}</td><td>${ex && ex.byYear[yr] ? money(ex.byYear[yr]) : ''}</td></tr>`).join('')}</tbody></table></details>
-  </section>
-
-  <section class="bd-card"><h3>3. Labels</h3>
-    <div class="two"><div><h4>Mailing labels, one per household chosen</h4>
-      <label class="blk">Label sheet ${sel('mSheet', sheetOpts, st.sheet)}</label>${cust(st.sheet === 'custom')}
-      <label class="blk">Start at label number <input type="number" id="mStart" min="1" value="${st.start}"></label>
+  <section class="bd-card"><h3>3. Download</h3>
+    <p class="small">Letters and mailing labels come out in alphabetical order by the owner's last name, so they match when you stuff envelopes.</p>
+    <div class="mdl">
+      <div class="mdl-c"><h4>Letters</h4><p class="small">One Word file, one letter per page, for the ${hh} chosen.</p>
+        <button id="mLetters" class="primary" ${tpl && n ? '' : 'disabled'}>Download ${n} letter${n === 1 ? '' : 's'} (Word)</button>
+        ${tpl ? '' : '<p class="small">Add your letter in step 1 first.</p>'}</div>
+      <div class="mdl-c"><h4>Mailing labels</h4><label class="blk">Label sheet ${sel('mSheet', sheetOpts, st.sheet)}</label>${cust(st.sheet === 'custom')}
+        <button id="mLabels" class="primary" ${n ? '' : 'disabled'}>Download ${n} label${n === 1 ? '' : 's'} (PDF)</button></div>
+      <div class="mdl-c"><h4>Return address labels</h4><label class="blk">Label sheet ${sel('rSheet', sheetOpts, st.rsheet)}</label>${st.rsheet === 'custom' && st.sheet !== 'custom' ? cust(true) : ''}
+        <label class="blk">Return address <textarea id="rText" rows="3" placeholder="HOA name&#10;Street or PO Box&#10;City, State ZIP">${esc(st.ret)}</textarea></label>
+        <button id="rLabels" class="primary">Download return labels (PDF)</button></div>
+    </div>
+    <details class="mopts"><summary>Label options</summary>
+      <label class="blk">Mailing labels: start at label number <input type="number" id="mStart" min="1" value="${st.start}"></label>
       <label class="inl"><input type="checkbox" id="mResident" ${res ? 'checked' : ''}> Add "or Current Resident" under the name${st.group === 'newowners' ? ' (on for welcome mail)' : ''}</label>
-      <p class="small" style="margin:-4px 0 8px 26px">Only on labels going to the house itself (${chosen.filter(v => v.atHouse).length} of ${chosen.length}), so the mail still reaches whoever lives there now. Owners whose mail goes elsewhere get just their name.</p>
+      <p class="small" style="margin:-4px 0 8px 26px">Only on labels going to the house itself (${chosen.filter(v => v.atHouse).length} of ${n}), so the mail still reaches whoever lives there now. Owners whose mail goes elsewhere get just their name.</p>
+      <label class="blk">Return labels: how many <input type="number" id="rCount" min="1" value="${st.rcount || Math.max(1, n)}"></label>
+      <label class="blk">Return labels: start at label number <input type="number" id="rStart" min="1" value="${st.rstart}"></label>
+      <label class="inl"><input type="checkbox" id="rLogo" ${st.rlogo === false ? '' : 'checked'}> Put the logo on each return label</label>
       <label class="inl"><input type="checkbox" id="mOutline" ${st.outline ? 'checked' : ''}> Draw label outlines (for a test print on plain paper)</label>
-      <p><button id="mLabels" class="primary" ${chosen.length ? '' : 'disabled'}>Download ${chosen.length} label${chosen.length === 1 ? '' : 's'} (PDF)</button></p></div>
-    <div><h4>Return address labels</h4>
-      <label class="blk">Label sheet ${sel('rSheet', sheetOpts, st.rsheet)}</label>${st.rsheet === 'custom' && st.sheet !== 'custom' ? cust(true) : ''}
-      <label class="blk">Return address <textarea id="rText" rows="4" placeholder="HOA name&#10;Street or PO Box&#10;City, State ZIP">${esc(st.ret)}</textarea></label>
-      <label class="blk">How many <input type="number" id="rCount" min="1" value="${st.rcount || Math.max(1, chosen.length)}"></label>
-      <label class="blk">Start at label number <input type="number" id="rStart" min="1" value="${st.rstart}"></label>
-      <label class="inl"><input type="checkbox" id="rLogo" ${st.rlogo === false ? '' : 'checked'}> Put the logo on each label</label>
-      <p><button id="rLabels">Download return labels (PDF)</button></p></div></div>
-    <p class="small">Print at "Actual size" (100%), not "Fit to page", so the labels line up. Try one page on plain paper first and hold it against a label sheet.</p>
+    </details>
+    <p class="small">Print labels at "Actual size" (100%), not "Fit to page", so they line up. Try one page on plain paper first and hold it against a label sheet.</p>
   </section>
 
-  <section class="bd-card"><h3>4. The list</h3>
-    <p>Download the ${chosen.length} chosen households as an Excel file, with every fill-in as a column. Handy for Word's own mail merge or for keeping a record of who was sent what.</p>
-    <button id="mList" ${chosen.length ? '' : 'disabled'}>Download list (Excel)</button>
-  </section>
-
-  <section class="bd-card"><h3>5. One page per household</h3>
-    <p>Download the ${chosen.length} chosen households as a PDF with one page for each address: owners, mailing address, email and phone, dues paid every year, notes and everything else on the list. Handy for door-to-door visits or a board binder. It has names and contact details, so keep it within the board.</p>
-    <button id="mPages" ${chosen.length ? '' : 'disabled'}>Download ${chosen.length} page${chosen.length === 1 ? '' : 's'} (PDF)</button>
-  </section>`;
+  <p class="mfoot small">Going door to door, or keeping a board binder? <button id="mPages" class="link" ${n ? '' : 'disabled'}>Download a fact sheet for each of the ${hh}</button> (PDF): one page per address with the owners, mailing address, email and phone, dues paid each year and notes. It has contact details, so keep it within the board.</p>`;
 
   const q = s => el.querySelector(s), re = () => { const y = el.scrollTop; render(el, ctx, st); el.scrollTop = y; };
   q('#mYear').onchange = e => { st.Y = e.target.value; re(); };
+  // example house: type part of an address or an owner's name, pick from the list
+  q('#mEx').onchange = e => { const raw = e.target.value.trim(), t = raw.toLowerCase(); if (!t) return;
+    const hit = list.find(v => String(v.prop).toLowerCase() === t) || list.find(v => String(v.prop).toLowerCase().includes(t)) || list.find(v => String(v.name).toLowerCase().includes(t));
+    if (hit) { st.exK = hit.k; re(); } else { e.target.value = ex ? ex.prop : ''; ctx.status('No house matches "' + raw + '".', true); } };
+  q('#mEx').onfocus = e => e.target.select();
   q('#mGroup').onchange = e => { st.group = e.target.value; st.out.clear(); st.resident = undefined; re(); };
   if (q('#mArea')) q('#mArea').onchange = e => { st.area = e.target.value; re(); };
   q('#mOwner').onchange = e => { st.owner = e.target.value; re(); };
+  q('#mFill').ontoggle = e => { st.fillOpen = e.target.open; const b = e.target.querySelector('summary b'); if (b) b.textContent = b.textContent.replace(/^(Show|Hide)/, st.fillOpen ? 'Hide' : 'Show'); };
   q('.mstreets').ontoggle = e => { st.openSt = e.target.open; };
   el.querySelectorAll('[data-st]').forEach(b => b.onchange = () => { const s = new Set([...el.querySelectorAll('[data-st]')].filter(c => c.checked).map(c => c.dataset.st)); st.streets = s.size === stNames.length ? null : s; re(); });
   q('#mStAll').onclick = () => { st.streets = null; re(); };
   q('#mStNone').onclick = () => { st.streets = new Set(); re(); };
   if (q('#mBack')) q('#mBack').onclick = () => { st.out.clear(); re(); };
   if (q('#mOnlyFlag')) q('#mOnlyFlag').onchange = e => { st.onlyFlag = e.target.checked; re(); };
+  // find: hides rows that don't match, without changing who gets the mailing
+  const find = () => { const t = (st.find || '').trim().toLowerCase(); let n2 = 0;
+    el.querySelectorAll('.mlist tr[data-s]').forEach(tr => { const hit = !t || tr.dataset.s.includes(t); tr.hidden = !hit; if (hit) n2++; });
+    const c = q('#mFindN'); if (c) c.textContent = t ? `${n2} shown` : ''; };
+  q('#mFind').oninput = e => { st.find = e.target.value; find(); }; find();
   q('#mAll').onchange = e => { if (e.target.checked) st.out.clear(); else pool.forEach(v => st.out.add(v.k)); re(); };
   el.querySelectorAll('tbody input[type=checkbox][data-k]').forEach(b => b.onchange = () => { if (b.checked) st.out.delete(b.dataset.k); else st.out.add(b.dataset.k); re(); });
   el.querySelectorAll('input.mi').forEach(inp => inp.onchange = () => {
@@ -369,26 +408,45 @@ function render(el, ctx, st) {
     v.x.rs.forEach(r => { r[f] = val === auto ? '' : val; r['Updated'] = G.MMHouse.today(); }); ctx.save(); re();
   });
   // letters
+  // preview: the letter filled in for the example house, small here and full size in a pop-up
+  const showPrev = async () => {
+    const box = q('#mThumbIn'); if (!box || !tpl || !ex) return;
+    const key = tpl.name + '|' + ex.k + '|' + (tpl.stamp || (tpl.stamp = Math.random()));
+    if (st.prevKey !== key) {
+      st.prevKey = key; st.prevHtml = null;
+      try { await ctx.lib(LIBS.zip); await ctx.lib(LIBS.preview); const tmp = document.createElement('div');
+        await G.docx.renderAsync(await lettersBlob(tpl, [ex]), tmp, tmp, { inWrapper: false, ignoreLastRenderedPageBreak: true, breakPages: true, experimental: true });
+        if (st.prevKey !== key) return; st.prevHtml = tmp.innerHTML; }
+      catch (err) { st.prevHtml = `<p class="small" style="padding:8px">No preview for this letter (${esc(err.message)}). The downloads still work.</p>`; }
+    }
+    const b2 = q('#mThumbIn'); if (b2 && st.prevHtml) b2.innerHTML = st.prevHtml;
+  };
+  showPrev();
+  if (q('#mThumb')) q('#mThumb').onclick = () => { const d = q('#mBig'); q('#mBigIn').innerHTML = st.prevHtml || '<p>Still making the preview…</p>'; d.showModal(); };
+  if (q('#mBigX')) q('#mBigX').onclick = () => q('#mBig').close();
+  if (q('#mBig')) q('#mBig').onclick = e => { if (e.target === q('#mBig')) q('#mBig').close(); };
   if (q('#mTpl')) q('#mTpl').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     if (ctx.upload) return ctx.upload('letter', f);
     try { await ctx.lib(LIBS.zip); st.tpl = await readTemplate(await f.arrayBuffer(), f.name); ctx.status(`Letter "${f.name}" is ready.`); re(); }
     catch (err) { ctx.status('Could not use that letter: ' + err.message, true); }
   };
-  if (q('#mPick')) q('#mPick').onchange = e => ctx.pickLetter && ctx.pickLetter(e.target.value);
-  if (q('#mReload')) q('#mReload').onclick = () => ctx.reloadLetters && ctx.reloadLetters();
-  if (q('#mTry')) q('#mTry').onclick = async () => {
-    try { if (await ctx.offer(`hoa-letter-example-${ctx.today()}.docx`, await lettersBlob(st.tpl, [ex]))) ctx.status(`Example letter for ${ex.prop} saved. Open it in Word to check the fill-ins.`); }
-    catch (err) { ctx.status('Could not make the example letter: ' + err.message, true); }
-  };
-  q('#mStarter').onclick = async () => {
-    try { await ctx.lib(LIBS.zip); let logo = null; try { logo = await (await fetch((window.PLACE || {}).logo || 'data:,')).arrayBuffer(); } catch (e) {}
-      if (await ctx.offer('hoa-starter-letter.docx', await starterBlob(logo))) ctx.status('Starter letter saved. Give it to the author, or open it in Word and change the text.'); }
+  if (q('#mPick')) q('#mPick').onchange = async e => {
+    if (e.target.value !== '__starter') return ctx.pickLetter && ctx.pickLetter(e.target.value);
+    try { await ctx.lib(LIBS.zip); let logo = null; try { logo = await (await fetch((window.PLACE || {}).logo || 'data:,')).arrayBuffer(); } catch (er) {}
+      st.tpl = await readTemplate(await (await starterBlob(logo)).arrayBuffer(), 'Starter letter.docx'); st.tplId = '__starter';
+      ctx.status('Starter letter chosen. Download it to change the words in Word, then add it back in step 1.'); re(); }
     catch (err) { ctx.status('Could not make the starter letter: ' + err.message, true); }
   };
+  if (q('#mView')) q('#mView').onclick = () => q('#mThumb') && q('#mThumb').click(); // view-only: the in-map preview, never Google Docs
+  if (q('#mGet')) q('#mGet').onclick = async () => {
+    if (await ctx.offer(tpl.name.replace(/\.docx$/i, '') + '.docx', new Blob([tpl.raw], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })))
+      ctx.status(`"${tpl.name}" saved. Change it in Word, then drag it back into step 1.`); };
+  if (q('#mDel')) q('#mDel').onclick = () => ctx.deleteLetter && ctx.deleteLetter(st.tplId);
+  if (q('#mReload')) q('#mReload').onclick = () => ctx.reloadLetters && ctx.reloadLetters();
   q('#mLetters').onclick = async () => {
-    try { ctx.status(`Making ${chosen.length} letters…`);
-      if (await ctx.offer(`hoa-letters-${st.group}-${ctx.today()}.docx`, await lettersBlob(st.tpl, chosen))) ctx.status(`${chosen.length} letters saved as one Word file, one letter per page. Open it in Word to check and print.`); }
+    try { ctx.status(`Making ${n} letters…`);
+      if (await ctx.offer(`hoa-letters-${st.group}-${ctx.today()}.docx`, await lettersBlob(st.tpl, sorted))) ctx.status(`${n} letters saved as one Word file, one letter per page, in order by last name. Open it in Word to check and print.`); }
     catch (err) { ctx.status('Could not make the letters: ' + err.message, true); }
   };
   // labels
@@ -406,8 +464,8 @@ function render(el, ctx, st) {
   q('#mLabels').onclick = async () => {
     try { await ctx.lib(LIBS.pdf);
       const useRes = st.resident ?? st.group === 'newowners';
-      const blob = labelsPdf(chosen.map(v => [v.name, ...(useRes && v.atHouse ? ['or Current Resident'] : []), v.street, v.city]), sh, { start: st.start, outline: st.outline });
-      if (await ctx.offer(`hoa-labels-${st.group}-${ctx.today()}.pdf`, blob)) ctx.status(`${chosen.length} mailing labels saved.`); }
+      const blob = labelsPdf(sorted.map(v => [v.name, ...(useRes && v.atHouse ? ['or Current Resident'] : []), v.street, v.city]), sh, { start: st.start, outline: st.outline });
+      if (await ctx.offer(`hoa-labels-${st.group}-${ctx.today()}.pdf`, blob)) ctx.status(`${n} mailing labels saved, in order by last name.`); }
     catch (err) { ctx.status('Could not make the labels: ' + err.message, true); }
   };
   q('#rLabels').onclick = async () => {
@@ -421,18 +479,8 @@ function render(el, ctx, st) {
   };
   q('#mPages').onclick = async () => {
     try { await ctx.lib(LIBS.pdf); ctx.status(`Making ${chosen.length} pages…`);
-      if (await ctx.offer(`hoa-households-${st.group}-${ctx.today()}.pdf`, householdPages(chosen, ctx.years))) ctx.status(`${chosen.length} household pages saved, one per address.`); }
+      if (await ctx.offer(`hoa-households-${st.group}-${ctx.today()}.pdf`, householdPages(sorted, ctx.years))) ctx.status(`${chosen.length} household pages saved, one per address.`); }
     catch (err) { ctx.status('Could not make the pages: ' + err.message, true); }
-  };
-  q('#mList').onclick = async () => {
-    try { await ctx.lib(LIBS.xlsx);
-      const head = FIELDS.filter(f => f[0] !== 'Address Block' && noArea(f)).map(f => f[0]);
-      const idx = head.map(h => FIELDS.findIndex(f => f[0] === h));
-      const ws = G.XLSX.utils.aoa_to_sheet([head, ...chosen.map(v => idx.map(i => v.vals[i]))]);
-      ws['!cols'] = head.map(h => ({ wch: Math.max(10, h.length + 2, ...chosen.slice(0, 50).map(v => v.vals[FIELDS.findIndex(f => f[0] === h)].length + 1)) }));
-      const wb = G.XLSX.utils.book_new(); G.XLSX.utils.book_append_sheet(wb, ws, 'Mailing');
-      if (await ctx.offer(`hoa-mailing-${st.group}-${ctx.today()}.xlsx`, new Blob([G.XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]))) ctx.status(`List of ${chosen.length} households saved.`); }
-    catch (err) { ctx.status('Could not make the list: ' + err.message, true); }
   };
 }
 

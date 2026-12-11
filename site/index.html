@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<script>try{const m=localStorage.getItem('hoa-theme');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m;}catch(e){}</script>
 <style>
 /* VOICE: practical civic tool, calm and exact, like a county clerk's best day.
    IDEA: a surveyor's plat laid over an aerial photo, with a dues ledger beside it.
@@ -135,7 +136,22 @@ button.primary{background:var(--brand);color:var(--on-brand);border-color:var(--
 .mlist{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}.mlist thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 .mlist td{vertical-align:top}.mlist .mi{min-height:34px;font-size:14px;padding:0 8px;min-width:12em}.mlist tr.off td{opacity:.45}
 .flag{font-size:12px;color:#b45309;margin-top:2px}.warn{color:#b45309}
-.mrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}button[disabled]{opacity:.45;cursor:not-allowed}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:flex-end}.mrow>button:not(.link){min-height:44px}.mrow a.btn{text-decoration:none}.mrow .mic{width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center}.mrow .mic:hover{border-color:var(--brand)}#mDel:hover{border-color:#c0392b;color:#e57368}.mrow .link{min-height:44px;display:inline-flex;align-items:center}
+.mletter{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;margin:6px 0 4px}
+.mdrop{flex:1 1 260px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:150px;padding:18px;border:2px dashed var(--line,#9aa5b1);border-radius:10px;text-align:center;cursor:pointer}
+.mdrop:hover{border-color:var(--brand)}.mdrop b{font-size:17px}.mdrop span{color:var(--mute)}.mdrop .mdrop-now{margin-top:6px;color:inherit}
+.mthumb{flex:none;display:flex;gap:12px;align-items:flex-end;padding:0;border:0;background:none;text-align:left;cursor:zoom-in;min-height:0}
+.mthumb-in{width:153px;height:198px;overflow:hidden;background:#fff;border:1px solid #c9ced3;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.18);position:relative;color:#111}
+.mthumb-in>section,.mthumb-in>article,.mthumb-in>.docx{transform:scale(.1875);transform-origin:0 0;pointer-events:none;margin:0 !important;box-shadow:none !important}
+.mthumb-cap{font-size:13px;line-height:1.4;color:var(--mute)}.mthumb-cap b{color:var(--accent)}
+.mbig{width:min(900px,94vw);max-height:92vh;padding:0;border:0;border-radius:10px;background:#d9dde1}.mbig::backdrop{background:rgba(0,0,0,.6)}
+.mbig-bar{position:sticky;top:0;z-index:1;display:flex;gap:8px;align-items:center;padding:10px 14px;background:#1f2933;color:#fff}.mbig-bar button{margin-left:auto}
+.mbig-in{padding:16px;color:#111;overflow:auto}.mbig-in>section,.mbig-in>.docx{margin:0 auto 16px !important;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.mdl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:8px 0}.mdl-c{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line,#d0d5da);border-radius:10px}.mdl-c h4{margin:0}.mdl-c button{margin-top:auto}
+body.viewonly label:has(>input[data-up]),body.viewonly #hist .sw,body.viewonly #hist .del,body.viewonly label:has(>#allowClosed),body.viewonly #reset,body.viewonly .mdrop,body.viewonly .edit-only{display:none !important}body.viewonly #detail input[readonly]{border-color:transparent;background:transparent;padding-left:0}
+.gearw{position:relative;display:inline-flex}.gearb{width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center}.gearm{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:300px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:left}.gearm h4{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}.gearm p{margin:6px 0}.gearm #saveX{width:100%}.gearm .inl{display:flex;gap:8px;align-items:center}.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;min-height:38px;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--brand);color:var(--on-brand)}
+#sync[title]{cursor:help}
+.mopts{margin:6px 0}.mfill>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;list-style:none;cursor:pointer;padding:9px 14px;border:1px solid var(--brand);border-radius:8px;margin:4px 0 8px}.mfill>summary::-webkit-details-marker{display:none}.mfill>summary b{display:inline-flex;align-items:center;gap:8px;font-size:15px}.mfill>summary b::before{content:'▸';font-size:18px;line-height:1}.mfill[open]>summary b::before{content:'▾'}.mfill>summary span{font-size:14px;color:var(--mute)}.mfill>summary:hover{background:color-mix(in srgb,var(--brand) 12%,transparent)}.myear{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:4px 0 12px;padding:10px 12px;border-left:4px solid var(--brand);background:color-mix(in srgb,var(--brand) 10%,transparent);border-radius:4px}.myear label{display:flex;gap:8px;align-items:center;font-weight:700;white-space:nowrap}.myear p{margin:0;flex:1 1 260px}.myear input[type=search]{width:220px;min-height:40px}.mfind{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;font-size:14px;color:var(--mute);margin:8px 0 0}.mfind input{grid-column:1;min-height:44px}.mfind #mFindN{grid-column:2}.mfoot{margin:6px 4px 24px;padding-top:10px;border-top:1px solid var(--line,#d0d5da)}button[disabled]{opacity:.45;cursor:not-allowed}
 .mcustom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-bottom:8px}.mcustom label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
 textarea{font:15px "Public Sans",system-ui,sans-serif;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-sizing:border-box}
 code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a2418);padding:1px 5px;border-radius:5px}
@@ -177,7 +193,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .bd-nav{position:sticky;top:-24px;z-index:3;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:10px 0;margin:0 auto 4px;background:var(--bg);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 #bd .bd-nav::-webkit-scrollbar{display:none}
 #bd .bd-nav button{flex:none;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:14px;font-weight:600}
-#bd .bd-nav button:hover{background:var(--panel);color:var(--ink)}
+#bd .bd-nav button:hover{background:var(--panel);color:var(--ink)}#bd .bd-nav button.on{background:var(--panel);color:var(--ink);box-shadow:inset 0 -2px 0 var(--bd-gold)}
 #bd .bd-nav button.gold{color:var(--bd-goldink)}#bd .bd-nav button.gold::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bd-gold);margin-right:7px;vertical-align:1px}
 #bd .bd-nav button:last-child{margin-right:28px}
 /* sections */
@@ -280,6 +296,14 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .py{font-weight:700;white-space:nowrap}#bd .py .small{font-weight:500}
 #bd .pb{display:grid;gap:3px;align-content:center;min-height:24px}
 #bd .pb span{display:block;height:9px;border-radius:5px;min-width:3px}#bd .pb span:only-child{height:16px}
+#bd .res.mt4{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:860px){#bd .res.mt4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#bd .mt-warn{border-radius:12px;padding:16px 20px;margin:0 0 22px;background:color-mix(in srgb,var(--no) 10%,var(--panel));box-shadow:inset 4px 0 0 var(--no)}
+#bd .mt-warn b{display:block;font-size:17px;color:light-dark(#b32b2b,#ff8a7a)}#bd .mt-warn p{margin:6px 0 0;font-size:15px;line-height:1.55}
+#bd .mt-yrs{display:grid;gap:12px}
+#bd .mt-yr{display:grid;grid-template-columns:3.6em minmax(0,1fr) 11.5em;gap:12px;align-items:center;font-size:14px}
+#bd .mt-out{display:flex;gap:2px;height:9px}#bd .mt-out span{height:9px;border-radius:0}#bd .mt-out span:first-child{border-radius:5px 0 0 5px}#bd .mt-out span:last-child{border-radius:0 5px 5px 0}#bd .mt-out span:only-child{border-radius:5px}
+#bd .pv span.neg{color:light-dark(#b32b2b,#ff8a7a);font-weight:700}
+#bd .tr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px 40px}
 #bd .pv{text-align:right;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}#bd .pv b{font-size:15px}#bd .pv span{display:block;font-size:12.5px;color:var(--mute)}
 /* streets (details) */
 #bd details.bd-more summary{cursor:pointer;list-style:none;color:var(--ink);font-size:inherit;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
@@ -330,6 +354,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;padding:20px;overflow:auto}#gate[hidden]{display:none}
 .gbox{max-width:540px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}.gbox h1{margin:0 0 6px;font-size:24px}
 .gbtn{display:inline-flex;align-items:center;gap:10px;height:40px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid light-dark(#747775,#8e918f);background:light-dark(#fff,#131314);color:light-dark(#1f1f1f,#e3e3e3);font:500 14px Roboto,Arial,sans-serif;letter-spacing:.25px}.gbtn:hover{background:light-dark(#f2f2f2,#1f1f20)}.gbtn svg{width:18px;height:18px}
+.gremember{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px;cursor:pointer;width:max-content}.gremember input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--brand)}
 .gbox p{margin:10px 0}.gbox input[type=url]{width:100%;box-sizing:border-box;margin:6px 0 12px}.gerr{color:var(--no)}
 </style>
 <script>window.PLACE = {};</script>
@@ -343,7 +368,19 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
     <nav id="tabs" aria-label="Views"><button data-t="map" aria-pressed="true">Map</button><button data-t="breakdown" aria-pressed="false">Breakdown</button><button data-t="mail" aria-pressed="false">Mailings</button><button data-t="hist" aria-pressed="false">History</button></nav></div>
   <div class="actions">
     <span id="sync" aria-live="polite"></span>
-    <button id="saveX" hidden>Download Excel</button>
+    <span class="gearw"><button id="gear" class="gearb" hidden aria-haspopup="true" aria-expanded="false" title="Settings and downloads" aria-label="Settings and downloads"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <div id="gearMenu" class="gearm" hidden role="menu">
+        <p id="gWho" class="small"></p>
+        <h4>Download</h4>
+        <button id="saveX">Download the house list (Excel)</button>
+        <p class="small">Every house, owner and dues year, with all changes. The PDFs are on Breakdown, letters and labels on Mailings.</p>
+        <h4>Look</h4>
+        <div class="seg" role="group" aria-label="Light or dark"><button data-theme-pick="auto">Auto</button><button data-theme-pick="light">Light</button><button data-theme-pick="dark">Dark</button></div>
+        <p class="small">Auto follows your computer's setting.</p>
+        <div class="edit-only"><h4>Settings</h4>
+        <label class="inl"><input type="checkbox" id="allowClosed"> Allow changes to closed years</label>
+        <p class="small">Past dues years are locked so they aren't changed by accident. Tick this only to fix a mistake in an old year.</p></div>
+      </div></span>
     <button id="signOut" hidden>Sign out</button>
   </div>
 </header>
@@ -378,7 +415,6 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
       <div id="status"></div>
       <p class="small" id="saveNote">Every change is saved straight to the HOA's Google Sheet, so everyone sees it. Drop the newest mailing list .xlsx anywhere on the page to replace the list (you can switch that off in History).</p>
       <button id="reset" hidden>Discard my edits</button>
-      <label class="inl" style="display:flex;margin:10px 0 0"><input type="checkbox" id="allowClosed"> Allow changes to closed years</label>
       <div id="offmap"></div>
     </section>
     <footer class="sq-foot" style="margin-top:auto"><a class="sq" href="https://spreck79.com" target="_blank" rel="noopener" aria-label="A side quest by spreck79">A side quest by <svg aria-hidden="true" focusable="false" style="height:28px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="29.98 7.84 220.04 134.32"><rect x="35.98" y="105.14" width="132.59" height="6.00" class="sq-r"/><rect x="35.98" y="115.14" width="132.59" height="4.00" class="sq-o"/><rect x="35.98" y="123.14" width="132.59" height="9.00" class="sq-s"/><g transform="translate(40.0 17.9) scale(0.8929)"><g fill="none" class="sq-ls" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 34.0 Q2.0 41.0 9.0 41.0 L21.0 41.0 Q28.0 41.0 28.0 48.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L2.0 60.0"/></g><g transform="translate(40 0)"><path d="M2.0 72.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 37.0 Q28.0 44.0 21.0 44.0 L2.0 44.0"/></g><g transform="translate(80 0)"><path d="M2.0 60.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L24.0 22.0"/></g><g transform="translate(116 0)"><path d="M28.0 60.0 L9.0 60.0 Q2.0 60.0 2.0 53.0 L2.0 29.0 Q2.0 22.0 9.0 22.0 L21.0 22.0 Q28.0 22.0 28.0 29.0 L28.0 34.0 Q28.0 41.0 21.0 41.0 L2.0 41.0"/></g><g transform="translate(156 0)"><path d="M28.0 22.0 L9.0 22.0 Q2.0 22.0 2.0 29.0 L2.0 53.0 Q2.0 60.0 9.0 60.0 L28.0 60.0"/></g><g transform="translate(196 0)"><path d="M2.0 0.0 L2.0 60.0"/><path d="M28.0 22.0 L14.9 35.1 Q10.0 40.0 14.7 45.2 L28.0 60.0"/></g></g></g><g transform="translate(179.3 78.6) scale(0.8929)"><g fill="none" class="sq-lr" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><g transform="translate(0 0)"><path d="M0.0 4.0 L22.0 4.0 Q28.0 4.0 28.0 10.0 L28.0 10.0 Q28.0 16.0 26.2 21.7 L14.0 60.0"/></g><g transform="translate(40 0)"><path d="M28.0 32.0 L9.0 32.0 Q2.0 32.0 2.0 25.0 L2.0 11.0 Q2.0 4.0 9.0 4.0 L21.0 4.0 Q28.0 4.0 28.0 11.0 L28.0 53.0 Q28.0 60.0 21.0 60.0 L4.0 60.0"/></g></g></g></svg></a></footer>
@@ -535,6 +571,7 @@ function detail(i) {
       <h4>Notes</h4>${F('Notes', 'Notes', { wide: 1 })}
       ${r['Updated'] ? `<div class="small">Last changed ${esc(r['Updated'])}</div>` : ''}
     </div><div class="actions" style="margin-top:12px"><button class="primary" id="apply">Save changes</button></div></div>`;
+  if (!canWrite) { el.querySelectorAll('input').forEach(x => { x.readOnly = true; if (x.type === 'checkbox') x.disabled = true; }); const a = $('#apply'); if (a) a.closest('.actions').hidden = true; } // hidden, not removed: the code below still hooks it up
   $('#forsale').onchange = e => { r['For Sale'] = e.target.checked ? H.today() : ''; r['Updated'] = H.today(); save(); paint(); detail(i);
     status(e.target.checked ? rowAddr(r) + ' marked for sale.' : rowAddr(r) + ' no longer for sale.'); };
   $('#apply').onclick = () => {
@@ -643,6 +680,7 @@ function dropOn(el, take) {
 }
 // A file dropped anywhere else: work out what it is
 async function dropFile(f) {
+  if (!canWrite) { status('You have view-only access, so files cannot be added. Ask the HOA for edit access.', true); return; }
   if (/\.docx$/i.test(f.name)) { await uploadMore('letter', f); return; }
   if (/\.doc$/i.test(f.name)) { status('That is an old Word file (.doc). Open it in Word and use File > Save As > Word Document (.docx), then drop that.', true); return; }
   if (!/\.(xlsx|xls|xlsm|csv)$/i.test(f.name)) { status(`${f.name} can't be used here. Drop an Excel file (.xlsx), a CSV, or the author's letter (.docx).`, true); return; }
@@ -673,6 +711,21 @@ async function offer(filename, data) {
   try { await downloads.save({ filename, data }); return true; }
   catch (err) { status(err.code === 'declined' ? 'Download cancelled.' : 'Download not available here (' + (err.code || err.message) + ').', err.code !== 'declined'); return false; }
 }
+// gear menu: who is signed in, the Excel download and the basic settings
+{ const g = $('#gear'), m = $('#gearMenu');
+  const close = () => { m.hidden = true; g.setAttribute('aria-expanded', 'false'); };
+  g.onclick = e => { e.stopPropagation(); if (!m.hidden) return close();
+    $('#gWho').innerHTML = G.demo ? 'Demo town: changes stay in this browser.' : `Signed in as <b>${esc((G.user && (G.user.email || G.user.name)) || '')}</b><br>${canWrite ? 'You can make changes.' : 'View only: you can look and download.'}`;
+    m.hidden = false; g.setAttribute('aria-expanded', 'true'); };
+  document.addEventListener('click', e => { if (!m.hidden && !m.contains(e.target)) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { close(); g.focus(); } });
+  $('#saveX').addEventListener('click', close);
+  // light / dark / auto, remembered on this computer
+  const showTheme = () => { const cur = document.documentElement.dataset.theme || 'auto'; m.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === cur))); };
+  m.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { const v = b.dataset.themePick;
+    if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    try { if (v === 'auto') localStorage.removeItem('hoa-theme'); else localStorage.setItem('hoa-theme', v); } catch (e) {} showTheme(); });
+  showTheme(); }
 $('#saveX').onclick = async () => {
   try {
     await lib('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
@@ -689,6 +742,7 @@ async function makePdf(kind) {
   try {
     await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    if (pub && String((G.set || {})['Donate link'] || '').trim()) await lib('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'); // the QR code on "Help your neighbors join"
     const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
     const Y = bdState.Y || (mode === 'Current' ? latestYear() : mode);
     const P = years.includes(String(+Y - 1)) ? String(+Y - 1) : null;
@@ -866,8 +920,51 @@ const FOLDER = 'application/vnd.google-apps.folder', SHEETMIME = 'application/vn
 // Sign-in (Google Identity Services). The page never sees a password: Google hands it a key that lasts about an hour.
 let tokenClient = null, renewing = null;
 const gsiReady = () => new Promise(ok => { const t = () => (window.google && google.accounts && google.accounts.oauth2) ? ok() : setTimeout(t, 100); t(); });
+// ---- "Remember me": a small helper script in the HOA's Google account (src/remember-me.gs, address in config.js) keeps a
+// lasting Google sign-in and hands this page a fresh one-hour pass when it needs one. Lasts until "Sign out" or Google ends it.
+const REMEMBER_KEY = 'hoa-remember', helperUrl = () => String(CFG.rememberMe || '').trim();
+const getSid = () => { try { return localStorage.getItem(REMEMBER_KEY) || ''; } catch (e) { return ''; } };
+const setSid = v => { try { v ? localStorage.setItem(REMEMBER_KEY, v) : localStorage.removeItem(REMEMBER_KEY); } catch (e) {} };
+async function helper(op, body) {
+  const r = await fetch(helperUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op, ...body }) });
+  if (!r.ok) throw new Error('The remember-me helper answered ' + r.status); return r.json();
+}
+function useToken(t) {
+  const sc = String(t.scope || '');
+  if (!/auth\/drive(\s|$)/.test(sc) || !/auth\/spreadsheets(\s|$)/.test(sc)) throw new Error('Google Drive and Sheets access was not allowed. Sign in again and tick every box.');
+  G.token = t.access_token; G.exp = Date.now() + (Number(t.expires_in || 3600) - 120) * 1000;
+}
+async function tokenFromHelper() { // true when the remembered sign-in gave a fresh pass
+  const sid = getSid(); if (!sid || !helperUrl()) return false;
+  const t = await helper('token', { sid });
+  if (t.error) { if (t.error === 'signed_out') setSid(''); return false; }
+  useToken(t); return true;
+}
+async function forgetMe() { const sid = getSid(); setSid(''); if (sid && helperUrl()) try { await helper('end', { sid }); } catch (e) {} }
+function rememberSignIn() { // Google's own sign-in window, asking to stay signed in; it comes back through signed-in.html
+  const redirect = new URL('signed-in.html', location.origin + location.pathname).href;
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  let hint = ''; try { hint = localStorage.getItem(HINT_KEY) || ''; } catch (e) {}
+  const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CFG.clientId, redirect_uri: redirect, response_type: 'code',
+    scope: SCOPES, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) });
+  const w = window.open(url, 'mmSignIn', 'width=500,height=680');
+  if (!w) return Promise.reject(new Error('The browser blocked the Google sign-in window. Allow pop-ups for this site and try again.'));
+  return new Promise((ok, no) => {
+    let ch = null; try { ch = new BroadcastChannel('mm-signin'); } catch (e) {}
+    const done = async m => {
+      if (!m || !m.mmSignIn || m.state !== state) return;
+      if (ch) ch.close(); removeEventListener('storage', st);
+      if (m.error || !m.code) return no(new Error(m.error === 'access_denied' ? 'The Google sign-in window was closed.' : 'Google sign-in did not finish: ' + (m.error || 'no code')));
+      try { const t = await helper('start', { code: m.code, redirect }); if (t.error) throw new Error(t.error); useToken(t); setSid(t.sid); ok(); } catch (e) { no(e); }
+    };
+    const st = e => { if (e.key === 'mm-signin' && e.newValue) try { done(JSON.parse(e.newValue)); } catch (x) {} };
+    if (ch) ch.onmessage = e => done(e.data);
+    addEventListener('storage', st);
+  });
+}
 async function getToken(prompt) {
   if (!CFG.clientId) throw new Error('config.js has no Google sign-in key (clientId)');
+  if (prompt === '' && getSid()) try { if (await tokenFromHelper()) return; } catch (e) {}
   await gsiReady();
   if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CFG.clientId, scope: SCOPES, callback: () => {} });
   return new Promise((ok, no) => {
@@ -937,10 +1034,19 @@ function failed(err) {
   if (err && (err.status === 403 || err.status === 404)) { status('Google refused the change: this Google account can look at the HOA Sheet but not change it. Ask the HOA to give it edit access to the folder.', true); return; }
   status('Could not save to the Google Sheet: ' + ((err && err.message) || 'unknown problem') + '. The change is still on this page: try again, or click Download Excel to keep a copy.', true);
 }
+// View-only people (Viewer access to the HOA Sheet) see no way to change anything: only looking and downloading.
+function viewOnlyLook() {
+  document.body.classList.toggle('viewonly', !canWrite);
+  const n = $('#saveNote'); if (n) n.textContent = canWrite ? "Every change is saved straight to the HOA's Google Sheet, so everyone sees it. Drop the newest mailing list .xlsx anywhere on the page to replace the list (you can switch that off in History)." : 'You can look and download. To make changes, ask the HOA for edit access.';
+  const d = $('#detail .empty'); if (d) d.textContent = canWrite ? 'Hover a lot to see who lives there. Click a lot to see and edit its membership and dues.' : 'Hover a lot to see who lives there. Click a lot to see its membership and dues.';
+}
 function syncNote(k) {
   const el = $('#sync'); if (!el) return;
-  const txt = G.demo ? { on: 'Demo town: changes stay in this browser', view: 'Demo town', busy: 'Saving in this browser…' }[k] || '' : { on: 'Saved in the HOA Google Sheet', view: 'View only', busy: 'Saving to the Google Sheet…', expired: 'Signed out' }[k] || '';
+  const txt = G.demo ? { on: 'Demo', view: 'Demo', busy: 'Saving…' }[k] || '' : { on: 'Live', view: 'View only', busy: 'Saving…', expired: 'Signed out' }[k] || '';
   el.className = k === 'on' || k === 'view' ? 'on' : k === 'busy' ? 'busy' : '';
+  const tip = G.demo ? { on: 'Demo town: every change stays in this browser only, and is gone when you start over.', view: 'Demo town.', busy: 'Saving in this browser.' }[k] || ''
+    : { on: 'Live: every change is saved straight to the HOA Google Sheet, so everyone sees it.', view: 'View only: you can look and download, but not change anything.', busy: 'Saving your change to the HOA Google Sheet…', expired: 'Google signed you out. Sign in again to keep saving.' }[k] || '';
+  el.title = tip;
   el.innerHTML = `<i class="dot"></i><span>${esc(txt)}</span>${k === 'expired' ? ' <button id="again" class="primary">Sign in again</button>' : ''}`;
   const b = $('#again'); if (b) b.onclick = async () => { try { await getToken(''); syncNote(canWrite ? 'on' : 'view'); if (G.resume) { const r = G.resume; G.resume = null; r(); } } catch (e) { status(e.message, true); } };
 }
@@ -1068,7 +1174,7 @@ async function openSheet(id) {
   G.sheet = id;
   const f = await dGet(id, 'id,name,mimeType,parents,capabilities(canEdit)');
   if (f.mimeType !== SHEETMIME) throw new Error('That link is not a Google Sheet.');
-  G.folder = (f.parents || [])[0] || null; canWrite = !!(f.capabilities && f.capabilities.canEdit);
+  G.folder = (f.parents || [])[0] || null; canWrite = !!(f.capabilities && f.capabilities.canEdit); viewOnlyLook();
   const meta = await gfetch(`${SH}${id}?fields=${encodeURIComponent('sheets.properties(sheetId,title)')}`);
   G.tabIds = {}; meta.sheets.forEach(s => { G.tabIds[s.properties.title] = s.properties.sheetId; });
   if (!(TABS.houses in G.tabIds) || !(TABS.set in G.tabIds) || !(TABS.hist in G.tabIds)) throw new Error('That Sheet is not an HOA membership Sheet. Paste the link to the HOA folder instead, and the page will set it up.');
@@ -1144,11 +1250,12 @@ function showPlace() {
 
 // The sign-in screen
 const GLOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const rememberPref = () => { try { return localStorage.getItem(REMEMBER_KEY + '-pref') === '1'; } catch (e) { return false; } };
 function gate(step, msg) {
   const g = $('#gate'), b = $('#gBody'); g.hidden = false;
   const who = G.user ? `<p class="small">Signed in as <b>${esc(G.user.email || G.user.name || '')}</b>. <button class="link" id="gOther">Use a different Google account</button></p>` : '';
   const err = msg ? `<p class="gerr">${esc(msg)}</p>` : '';
-  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="gbtn">${GLOGO}<span>Sign in with Google</span></button><p class="small">No access? <button class="link" id="gDemo">Look around a demo neighborhood</button> (this map is for voluntary HOAs) · <a href="privacy.html">Privacy</a></p>`;
+  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="gbtn">${GLOGO}<span>Sign in with Google</span></button>${helperUrl() ? `<label class="gremember"><input type="checkbox" id="gRemember"${rememberPref() ? ' checked' : ''}> Remember me</label>` : ''}<p class="small">No access? <button class="link" id="gDemo">Look around a demo neighborhood</button> (this map is for voluntary HOAs) · <a href="privacy.html">Privacy</a></p>`;
   else if (step === 'connect') b.innerHTML = `${who}<p>Paste the link to the HOA's <b>Google Drive folder</b> (to set it up the first time) or to the HOA's <b>Google Sheet</b>.</p>${err}
     <input id="gLink" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"><button id="gGo" class="primary">Open</button>`;
   else if (step === 'map') b.innerHTML = `${who}<p>One more step, only once: add the HOA's <b>map file</b> (it ends in <b>-map.json</b>). It goes in the folder's Map folder, so only people with access can see the map.</p>${err}
@@ -1159,9 +1266,13 @@ function gate(step, msg) {
     ${msg ? `<p class="small">Google said: ${esc(msg)}</p>` : ''}<button id="gRetry" class="primary">Try again</button> <button id="gNew">Use a different Sheet or folder</button>`;
   else b.innerHTML = `${who}<p>${esc(msg || 'Loading…')}</p>`;
   const on = (id, f) => { const x = $('#' + id); if (x) x.onclick = f; };
-  on('gIn', async () => { try { await getToken(''); } catch (e) { return enterDemo(e.message); } try { await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  const rb = $('#gRemember'); if (rb) rb.onchange = () => { try { localStorage.setItem(REMEMBER_KEY + '-pref', rb.checked ? '1' : ''); } catch (e) {} };
+  on('gIn', async () => {
+    if (rb && rb.checked) { try { await rememberSignIn(); } catch (e) { return /closed/.test(e.message) ? enterDemo(e.message) : gate('signin', e.message); } }
+    else { await forgetMe(); try { await getToken(''); } catch (e) { return enterDemo(e.message); } }
+    try { await afterSignIn(); } catch (e) { gate('signin', e.message); } });
   on('gDemo', () => enterDemo());
-  on('gOther', async () => { try { G.user = null; try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gOther', async () => { try { G.user = null; await forgetMe(); try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
   on('gRetry', () => connect(G.sheet));
   on('gNew', () => { try { localStorage.removeItem(SHEET_KEY); } catch (e) {} history.replaceState(null, '', location.pathname); gate('connect'); });
   on('gGo', async () => {
@@ -1200,14 +1311,15 @@ async function connect(id) {
   G.ready = true; shared = true;
   await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
   $('#gate').hidden = true; showTab(); syncNote(canWrite ? 'on' : 'view');
-  ['signOut', 'saveX'].forEach(x => { $('#' + x).hidden = false; });
+  ['signOut', 'gear'].forEach(x => { $('#' + x).hidden = false; });
   status(!rows.length ? (canWrite ? 'The Sheet has no house list yet. Fill in the Houses tab of the HOA Google Sheet (see docs/house-list.md on GitHub).' : 'The HOA Sheet has no house list yet.')
     : canWrite ? 'Showing the HOA Google Sheet. Changes save to it for everyone.' : 'Showing the HOA Google Sheet (view only).');
   if (!G.timer) G.timer = setInterval(poll, 15000);
 }
 $('#signOut').onclick = async () => { if (window.MMPlanes && MMPlanes.on) MMPlanes.stop();
-  try { if (G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
-  try { [HINT_KEY, SHEET_KEY, 'hoa-remember', 'hoa-remember-pref'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  const remembered = !!getSid(); await forgetMe(); // ends the remembered sign-in, which also cancels its passes
+  try { if (G.token && !remembered) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
+  try { [HINT_KEY, SHEET_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
   await fop('readwrite', st => st.clear()); location.href = location.pathname;
 };
 
@@ -1249,9 +1361,9 @@ async function uploadMore(kind, file) {
   status('Reading ' + file.name + '…');
   try {
     if (kind === 'letter') {
-      await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await file.arrayBuffer(), file.name);
+      await lib(MMMail.LIBS.zip); mailState.tpl = await MMMail.readTemplate(await file.arrayBuffer(), file.name); mailState.tplId = null;
       if (canWrite && !G.demo) { const id = await dUpload(await folderOf('Mailings folder', 'Mailings'), file.name, file); mailState.tplId = id; mailState.files = null; loadMailFiles(); }
-      status(`Letter "${file.name}" is ready in the Mailings tab${canWrite && !G.demo ? ', and saved in the Mailings folder for everyone' : ''}. Pick who gets it there.`); renderMail();
+      status(`Letter "${file.name}" is ready in the Mailings tab${canWrite && !G.demo ? ', and saved for everyone' : ''}. Pick who gets it there.`); renderMail();
     } else if (kind === 'record') {
       const got = H.parseRecord(await sheetRows(file, /record|budget|money|event|mail/i)), key = e => [e.Date, e.Item, e.Type, e.Amount].join('|'), seen = new Set(more.record.map(key));
       const add = got.filter(e => !seen.has(key(e))); more.record = [...more.record, ...add].sort((a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0));
@@ -1296,7 +1408,16 @@ async function loadMailFiles() {
   if (mailFilesBusy || !G.ready) return; mailFilesBusy = true;
   try {
     const folder = await folderOf('Mailings folder', 'Mailings');
-    mailState.files = (await dList(`'${folder}' in parents and (mimeType = '${DOCX}' or mimeType = '${GDOC}')`)).sort((a, b) => a.name.localeCompare(b.name));
+    const list = () => dList(`'${folder}' in parents and (mimeType = '${DOCX}' or mimeType = '${GDOC}')`);
+    let files = await list();
+    // Once per HOA: put the starter letter in the Mailings folder, so people can use, change or delete it like any letter.
+    // The "Starter letter added" setting stops it coming back after someone deletes it.
+    if (canWrite && !(G.set || {})['Starter letter added']) {
+      try { await lib(MMMail.LIBS.zip); let logo = null; try { logo = await (await fetch(window.PLACE.logo || 'data:,')).arrayBuffer(); } catch (e) {}
+        if (!files.some(f => /^starter letter/i.test(f.name))) await dUpload(folder, 'Starter letter.docx', await MMMail.starterBlob(logo));
+        await saveSettings({ 'Starter letter added': today() }); files = await list(); } catch (e) {}
+    }
+    mailState.files = files.sort((a, b) => a.name.localeCompare(b.name));
   } catch (e) { mailState.files = []; mailState.filesErr = e.message; }
   mailFilesBusy = false; renderMail();
 }
@@ -1311,12 +1432,29 @@ async function pickLetter(id) {
   } catch (err) { status('Could not use that letter: ' + err.message, true); }
   renderMail();
 }
+// Delete a letter from the Mailings folder (editors only). It goes to Google Drive's trash, where the folder owner can get it back for 30 days.
+async function deleteLetter(id) {
+  const f = (mailState.files || []).find(x => x.id === id); if (!f || !canWrite) return;
+  const go = await ask(`<b>Delete "${esc(f.name)}"?</b><br>It disappears from the letter list for everyone. The file is not wiped out: whoever first added it can still find it in their Google Drive.`, [['yes', 'Delete it'], ['', 'Keep it']]);
+  if (go !== 'yes') return;
+  try {
+    try { await gfetch(`${DR}/${id}?supportsAllDrives=true`, { method: 'PATCH', json: { trashed: true } }); }
+    catch (e) { // only a file's owner can trash it; anyone else with edit access takes it out of the Mailings folder instead
+      if (e.status !== 403) throw e;
+      const folder = await folderOf('Mailings folder', 'Mailings');
+      await gfetch(`${DR}/${id}?removeParents=${encodeURIComponent(folder)}&supportsAllDrives=true`, { method: 'PATCH', json: {} }); }
+    if (mailState.tplId === id) { mailState.tpl = null; mailState.tplId = null; }
+    mailState.files = null; loadMailFiles(); status(`Deleted the letter "${f.name}".`); }
+  catch (err) { status(`Could not delete "${f.name}": ${err.message}. Ask the HOA for edit access.`, true); }
+  renderMail();
+}
 function renderMail() {
   if ($('#mail').hidden || !D) return;
   if (mailState.files == null && !mailFilesBusy) setTimeout(loadMailFiles);
-  const ctxM = { ...ctx(), latestYear, lib, offer, today, status, save, ensureCol: c => { if (!cols.includes(c)) cols.push(c); }, pickLetter, reloadLetters: () => { mailState.files = null; loadMailFiles(); }, canWrite };
+  G.MMSettings = G.set || {};
+  const ctxM = { ...ctx(), latestYear, lib, offer, today, status, save, ensureCol: c => { if (!cols.includes(c)) cols.push(c); }, pickLetter, deleteLetter, reloadLetters: async () => { mailState.files = null; await loadMailFiles(); if (mailState.tplId && mailState.tplId !== '__starter') await pickLetter(mailState.tplId); }, canWrite };
   try { const y = $('#mail').scrollTop; MMMail.render($('#mail'), ctxM, mailState); $('#mail').scrollTop = y; } catch (err) { $('#mail').textContent = 'The mailings page could not be built: ' + err.message; }
-  const t = $('#mTpl'); if (t) dropOn(t.closest('section, .card, .mcard, fieldset') || t.closest('.mrow').parentElement, f => uploadMore('letter', f));
+  const t = $('#mDrop'); if (t) dropOn(t.closest('section') || t, f => uploadMore('letter', f));
 }
 function showTab() {
   const t = { '#breakdown': 'breakdown', '#mail': 'mail', '#hist': 'hist' }[location.hash] || 'map';
@@ -1551,14 +1689,14 @@ async function enterDemo(why) {
     const [map, data] = await Promise.all(['demo/demo-town.json', 'demo/demo-hoa.json'].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); })));
     let mine = null; try { mine = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) {}
     const a = { houses: (mine && mine.houses) || data.houses, rec: (mine && mine.rec) || data.rec, set: (mine && mine.set) || data.set, hist: [] };
-    G.demo = true; canWrite = true; G.user = null; G.set = settingsOf(a.set); G.map = map;
+    G.demo = true; canWrite = true; viewOnlyLook(); G.user = null; G.set = settingsOf(a.set); G.map = map;
     await lib('demo/sim-planes.js');
     Object.assign(window.PLACE, map.place || {}); showPlace();
     if (!G.started) { G.started = true; await start(); }
     G.ready = true; shared = true;
     await applyAll(a); base = snap(); baseMore = structuredClone(more.record);
     $('#gate').hidden = true; showTab(); syncNote('on');
-    $('#saveX').hidden = false; const so = $('#signOut'); so.hidden = false; so.textContent = 'Log in'; so.onclick = demoLogin;
+    $('#gear').hidden = false; const so = $('#signOut'); so.hidden = false; so.textContent = 'Log in'; so.onclick = demoLogin;
     $('#demoBar').hidden = false; if (why) $('#demoWhy').textContent = why + ' ';
     try { sessionStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
     $('#saveNote').textContent = 'In the demo town every change stays in this browser only. Drop a mailing list .xlsx anywhere on the page to try replacing the list.';
@@ -1570,7 +1708,13 @@ $('#demoReset').onclick = async () => { if (await ask('Start the demo town over?
 function demoLogin() { try { sessionStorage.removeItem(DEMO_KEY); } catch (e) {} location.href = location.pathname; }
 $('#demoLogin').onclick = demoLogin;
 let inDemo = false; try { inDemo = sessionStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}
-if (!CFG.clientId || inDemo) enterDemo(); else gate('signin');
+if (!CFG.clientId || inDemo) enterDemo();
+else if (getSid() && helperUrl()) (async () => { // remembered: straight in, no click
+  gate('wait', 'Signing in…');
+  let ok = false; try { ok = await tokenFromHelper(); } catch (e) {}
+  if (!ok) return gate('signin');
+  try { await afterSignIn(); } catch (e) { gate('signin', e.message); } })();
+else gate('signin');
 
 }
 </script>
