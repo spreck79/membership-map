@@ -51,7 +51,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
 #planes .pl-t{font:600 11px/1 system-ui,sans-serif;fill:#fff;stroke:#151a1d;stroke-width:3px;paint-order:stroke;transform:translate(14px,4px)}
 .lot{stroke-width:1.2;fill-opacity:.42;cursor:pointer;transition:fill-opacity .15s}
 .lot.y{fill:var(--yes);stroke:#c9f5d9}.lot.n{fill:var(--no);stroke:#ffd2d2}.lot.u{fill:var(--na);stroke:#e4e8ea;fill-opacity:.25}
-.lot:hover{fill-opacity:.62}.lot.sel{stroke:#fff;stroke-width:3.5;fill-opacity:.6}
+.lot:hover{fill-opacity:.62}.lot.sel{fill-opacity:.6}#selg path{fill:none;stroke-linejoin:round}#selg .selhalo{stroke:rgba(0,0,0,.6);stroke-width:8}#selg .selline{stroke:#ffc933;stroke-width:4}
 .road{display:none;fill:none;stroke:rgba(20,24,26,.38);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .bld{fill:none;stroke:rgba(255,255,255,.55);stroke-width:.8;pointer-events:none}
 .glass{position:absolute;background:rgba(14,19,22,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#eef2f3;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -421,7 +421,7 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
   <div id="mapwrap">
     <svg id="map" aria-label="Aerial map of the neighborhood with lots shaded by membership" preserveAspectRatio="xMidYMid meet">
       <defs><clipPath id="reach"></clipPath><mask id="roadmask" maskUnits="userSpaceOnUse"></mask><mask id="roadedge" maskUnits="userSpaceOnUse"></mask><mask id="fixmask" maskUnits="userSpaceOnUse"></mask><clipPath id="edgeclip"></clipPath><mask id="basefade" maskUnits="userSpaceOnUse"></mask></defs>
-      <g id="base" mask="url(#basefade)"></g><g id="tiles"></g><g id="lots" clip-path="url(#reach)" mask="url(#roadmask)"></g><g id="lotsfix" mask="url(#fixmask)"></g><g id="edges" clip-path="url(#edgeclip)" pointer-events="none"></g><g id="blds"></g><g id="roads"></g><g id="areag" clip-path="url(#reach)"><path id="areacase" class="areacase" vector-effect="non-scaling-stroke"/><path id="area" class="arealine" vector-effect="non-scaling-stroke"/><text id="lblC" class="arealbl" text-anchor="middle">CITY</text><text id="lblT" class="arealbl" text-anchor="middle">TOWNSHIP</text></g><g id="names"></g><g id="salemk"></g>
+      <g id="base" mask="url(#basefade)"></g><g id="tiles"></g><g id="lots" clip-path="url(#reach)" mask="url(#roadmask)"></g><g id="lotsfix" mask="url(#fixmask)"></g><g id="edges" clip-path="url(#edgeclip)" pointer-events="none"></g><g id="blds"></g><g id="roads"></g><g id="areag" clip-path="url(#reach)"><path id="areacase" class="areacase" vector-effect="non-scaling-stroke"/><path id="area" class="arealine" vector-effect="non-scaling-stroke"/><text id="lblC" class="arealbl" text-anchor="middle">CITY</text><text id="lblT" class="arealbl" text-anchor="middle">TOWNSHIP</text></g><g id="names"></g><g id="salemk"></g><g id="selg" pointer-events="none"><path id="selhalo" class="selhalo" vector-effect="non-scaling-stroke"/><path id="selline" class="selline" vector-effect="non-scaling-stroke"/></g>
     </svg>
     <div id="years" class="glass" role="group" aria-label="Show membership for"></div>
     <div id="view" class="glass" role="group" aria-label="Map style"><button data-v="photo" aria-pressed="true">Photo</button><button data-v="map" aria-pressed="false">Map</button></div>
@@ -549,6 +549,7 @@ $('#showArea').addEventListener('change', e => $('#areag').classList.toggle('off
 function paint() {
   let y = 0, n = 0, dues = 0;
   D.houses.forEach((h, i) => { const s = houseState(h); h.el.setAttribute('class', 'lot ' + s + (sel === i ? ' sel' : '')); if (s === 'y') y++; else if (s === 'n') n++; });
+  { const d = sel != null && D.houses[sel] && D.houses[sel].el ? D.houses[sel].el.getAttribute('d') : ''; ['#selhalo', '#selline'].forEach(q => { const e = $(q); if (e) e.setAttribute('d', d || 'M0 0'); }); $('#selg') && ($('#selg').style.display = d ? '' : 'none'); } // the picked house: a bold gold outline on top of everything
   const label = mode === 'Current' ? 'current status' : mode;
   const dueYear = mode === 'Current' ? (years.find(x => rows.some(q => num(q[x]) > 0)) || years[0]) : mode;
   rows.forEach(r => { dues += num(r[dueYear]); });
