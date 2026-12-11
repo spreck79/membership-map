@@ -2,7 +2,7 @@
 
 Everything here can be done without help, in a browser. It's all free: you never need a credit card, so skip any "free trial" or billing offers.
 
-The page has five parts, and each one can move on its own:
+The page has four parts, and each one can move on its own:
 
 | Part | Where it is | What it does |
 | --- | --- | --- |
@@ -10,7 +10,6 @@ The page has five parts, and each one can move on its own:
 | The sign-in key | a Google Cloud project | lets the page ask Google for access to the HOA's folder |
 | The data | a Google Drive folder | the Sheet, the map file, uploaded files and history |
 | The plane relay (optional) | a Google Apps Script in the owner's Google account | shows live planes flying over the map |
-| The remember-me helper (optional) | a Google Apps Script in the owner's Google account | lets people tick **Remember me** and stay signed in |
 
 ## What's in the HOA's Drive folder
 
@@ -99,25 +98,6 @@ Planes flying over the neighborhood show on the map by themselves. Plane-trackin
 5. In the HOA Sheet's **Settings** tab, add a row: **Plane relay** in column A, and the URL in column B.
 
 The page needs to know where the neighborhood is to place the planes. That's the `corner` in the private map file, so it never appears in the public code.
-
-## 4b. Remember me (optional)
-
-A web page on its own only gets a one-hour pass from Google, so without this everyone clicks **Sign in with Google** on each visit. With it, the sign-in screen shows a **Remember me** box: tick it once and the page opens straight in on later visits, until that person presses **Sign out** or Google ends the sign-in (a password change, or removing the app's access in their Google account). The first time someone ticks it, Google shows its permission screen once more. No HOA data goes through the helper, only Google passes.
-
-1. **Allow the return page.** In Google Cloud (the project from step 3) open **APIs & Services → Credentials**, click the sign-in key (OAuth client), and under **Authorized redirect URIs** add both, then **Save**:
-   - `https://<your-github-name>.github.io/membership-map/signed-in.html` (the live page's address, ending in `signed-in.html`)
-   - `http://localhost:8765/signed-in.html` (for testing on your own computer)
-2. **Get the key's secret.** On that same page, under **Client secrets**, click **Add secret** and copy the new secret (Google shows it only once). It is a password: never put it in the site or on GitHub.
-3. Open `https://script.new` (signed in to the Google account that owns the HOA folder). Replace all the text with [`src/remember-me.gs`](../src/remember-me.gs) from this repo, save, and name it e.g. "KP HOA remember me".
-4. Click the gear (**Project Settings**), scroll to **Script properties**, and add two:
-   - `CLIENT_ID`: the sign-in key from `site/config.js` (`clientId`)
-   - `CLIENT_SECRET`: the secret from step 2
-5. **Deploy → New deployment → Web app**, **Execute as:** Me, **Who has access:** Anyone, **Deploy**, then **Authorize access** and allow it (it only fetches web addresses and keeps its own settings).
-6. Copy the **Web app URL** (ends in `/exec`) into `rememberMe` in `site/config.js`, and publish the page.
-
-**If the app is still in "Testing"** (step 3, see step 5 there), Google ends remembered sign-ins after 7 days, so people sign in again once a week. Published apps have no such limit.
-
-To switch it off: empty `rememberMe` in `site/config.js`. To sign everyone out at once: delete the script's properties that start with `s_`.
 
 ## 5. Add or remove people
 

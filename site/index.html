@@ -330,7 +330,6 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #gate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;padding:20px;overflow:auto}#gate[hidden]{display:none}
 .gbox{max-width:540px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}.gbox h1{margin:0 0 6px;font-size:24px}
 .gbtn{display:inline-flex;align-items:center;gap:10px;height:40px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid light-dark(#747775,#8e918f);background:light-dark(#fff,#131314);color:light-dark(#1f1f1f,#e3e3e3);font:500 14px Roboto,Arial,sans-serif;letter-spacing:.25px}.gbtn:hover{background:light-dark(#f2f2f2,#1f1f20)}.gbtn svg{width:18px;height:18px}
-.gremember{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:15px;cursor:pointer;width:max-content}.gremember input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--brand)}
 .gbox p{margin:10px 0}.gbox input[type=url]{width:100%;box-sizing:border-box;margin:6px 0 12px}.gerr{color:var(--no)}
 </style>
 <script>window.PLACE = {};</script>
@@ -867,51 +866,8 @@ const FOLDER = 'application/vnd.google-apps.folder', SHEETMIME = 'application/vn
 // Sign-in (Google Identity Services). The page never sees a password: Google hands it a key that lasts about an hour.
 let tokenClient = null, renewing = null;
 const gsiReady = () => new Promise(ok => { const t = () => (window.google && google.accounts && google.accounts.oauth2) ? ok() : setTimeout(t, 100); t(); });
-// ---- "Remember me": a small helper script in the HOA's Google account (src/remember-me.gs, address in config.js) keeps a
-// lasting Google sign-in and hands this page a fresh one-hour pass when it needs one. Lasts until "Sign out" or Google ends it.
-const REMEMBER_KEY = 'hoa-remember', helperUrl = () => String(CFG.rememberMe || '').trim();
-const getSid = () => { try { return localStorage.getItem(REMEMBER_KEY) || ''; } catch (e) { return ''; } };
-const setSid = v => { try { v ? localStorage.setItem(REMEMBER_KEY, v) : localStorage.removeItem(REMEMBER_KEY); } catch (e) {} };
-async function helper(op, body) {
-  const r = await fetch(helperUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op, ...body }) });
-  if (!r.ok) throw new Error('The remember-me helper answered ' + r.status); return r.json();
-}
-function useToken(t) {
-  const sc = String(t.scope || '');
-  if (!/auth\/drive(\s|$)/.test(sc) || !/auth\/spreadsheets(\s|$)/.test(sc)) throw new Error('Google Drive and Sheets access was not allowed. Sign in again and tick every box.');
-  G.token = t.access_token; G.exp = Date.now() + (Number(t.expires_in || 3600) - 120) * 1000;
-}
-async function tokenFromHelper() { // true when the remembered sign-in gave a fresh pass
-  const sid = getSid(); if (!sid || !helperUrl()) return false;
-  const t = await helper('token', { sid });
-  if (t.error) { if (t.error === 'signed_out') setSid(''); return false; }
-  useToken(t); return true;
-}
-async function forgetMe() { const sid = getSid(); setSid(''); if (sid && helperUrl()) try { await helper('end', { sid }); } catch (e) {} }
-function rememberSignIn() { // Google's own sign-in window, asking to stay signed in; it comes back through signed-in.html
-  const redirect = new URL('signed-in.html', location.origin + location.pathname).href;
-  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-  let hint = ''; try { hint = localStorage.getItem(HINT_KEY) || ''; } catch (e) {}
-  const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CFG.clientId, redirect_uri: redirect, response_type: 'code',
-    scope: SCOPES, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) });
-  const w = window.open(url, 'mmSignIn', 'width=500,height=680');
-  if (!w) return Promise.reject(new Error('The browser blocked the Google sign-in window. Allow pop-ups for this site and try again.'));
-  return new Promise((ok, no) => {
-    let ch = null; try { ch = new BroadcastChannel('mm-signin'); } catch (e) {}
-    const done = async m => {
-      if (!m || !m.mmSignIn || m.state !== state) return;
-      if (ch) ch.close(); removeEventListener('storage', st);
-      if (m.error || !m.code) return no(new Error(m.error === 'access_denied' ? 'The Google sign-in window was closed.' : 'Google sign-in did not finish: ' + (m.error || 'no code')));
-      try { const t = await helper('start', { code: m.code, redirect }); if (t.error) throw new Error(t.error); useToken(t); setSid(t.sid); ok(); } catch (e) { no(e); }
-    };
-    const st = e => { if (e.key === 'mm-signin' && e.newValue) try { done(JSON.parse(e.newValue)); } catch (x) {} };
-    if (ch) ch.onmessage = e => done(e.data);
-    addEventListener('storage', st);
-  });
-}
 async function getToken(prompt) {
   if (!CFG.clientId) throw new Error('config.js has no Google sign-in key (clientId)');
-  if (prompt === '' && getSid()) try { if (await tokenFromHelper()) return; } catch (e) {}
   await gsiReady();
   if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CFG.clientId, scope: SCOPES, callback: () => {} });
   return new Promise((ok, no) => {
@@ -1188,12 +1144,11 @@ function showPlace() {
 
 // The sign-in screen
 const GLOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
-const rememberPref = () => { try { return localStorage.getItem(REMEMBER_KEY + '-pref') === '1'; } catch (e) { return false; } };
 function gate(step, msg) {
   const g = $('#gate'), b = $('#gBody'); g.hidden = false;
   const who = G.user ? `<p class="small">Signed in as <b>${esc(G.user.email || G.user.name || '')}</b>. <button class="link" id="gOther">Use a different Google account</button></p>` : '';
   const err = msg ? `<p class="gerr">${esc(msg)}</p>` : '';
-  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="gbtn">${GLOGO}<span>Sign in with Google</span></button>${helperUrl() ? `<label class="gremember"><input type="checkbox" id="gRemember"${rememberPref() ? ' checked' : ''}> Remember me</label>` : ''}<p class="small">No access? <button class="link" id="gDemo">Look around a demo neighborhood</button> (this map is for voluntary HOAs) · <a href="privacy.html">Privacy</a></p>`;
+  if (step === 'signin') b.innerHTML = `<p>Sign in with the Google account the HOA shared its folder with. Only people the HOA has shared it with can see anything.</p>${err}<button id="gIn" class="gbtn">${GLOGO}<span>Sign in with Google</span></button><p class="small">No access? <button class="link" id="gDemo">Look around a demo neighborhood</button> (this map is for voluntary HOAs) · <a href="privacy.html">Privacy</a></p>`;
   else if (step === 'connect') b.innerHTML = `${who}<p>Paste the link to the HOA's <b>Google Drive folder</b> (to set it up the first time) or to the HOA's <b>Google Sheet</b>.</p>${err}
     <input id="gLink" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"><button id="gGo" class="primary">Open</button>`;
   else if (step === 'map') b.innerHTML = `${who}<p>One more step, only once: add the HOA's <b>map file</b> (it ends in <b>-map.json</b>). It goes in the folder's Map folder, so only people with access can see the map.</p>${err}
@@ -1204,13 +1159,9 @@ function gate(step, msg) {
     ${msg ? `<p class="small">Google said: ${esc(msg)}</p>` : ''}<button id="gRetry" class="primary">Try again</button> <button id="gNew">Use a different Sheet or folder</button>`;
   else b.innerHTML = `${who}<p>${esc(msg || 'Loading…')}</p>`;
   const on = (id, f) => { const x = $('#' + id); if (x) x.onclick = f; };
-  const rb = $('#gRemember'); if (rb) rb.onchange = () => { try { localStorage.setItem(REMEMBER_KEY + '-pref', rb.checked ? '1' : ''); } catch (e) {} };
-  on('gIn', async () => {
-    if (rb && rb.checked) { try { await rememberSignIn(); } catch (e) { return /closed/.test(e.message) ? enterDemo(e.message) : gate('signin', e.message); } }
-    else { await forgetMe(); try { await getToken(''); } catch (e) { return enterDemo(e.message); } }
-    try { await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gIn', async () => { try { await getToken(''); } catch (e) { return enterDemo(e.message); } try { await afterSignIn(); } catch (e) { gate('signin', e.message); } });
   on('gDemo', () => enterDemo());
-  on('gOther', async () => { try { G.user = null; await forgetMe(); try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
+  on('gOther', async () => { try { G.user = null; try { localStorage.removeItem(HINT_KEY); } catch (e) {} await getToken('select_account'); await afterSignIn(); } catch (e) { gate('signin', e.message); } });
   on('gRetry', () => connect(G.sheet));
   on('gNew', () => { try { localStorage.removeItem(SHEET_KEY); } catch (e) {} history.replaceState(null, '', location.pathname); gate('connect'); });
   on('gGo', async () => {
@@ -1255,9 +1206,8 @@ async function connect(id) {
   if (!G.timer) G.timer = setInterval(poll, 15000);
 }
 $('#signOut').onclick = async () => { if (window.MMPlanes && MMPlanes.on) MMPlanes.stop();
-  const remembered = !!getSid(); await forgetMe(); // ends the remembered sign-in, which also cancels its passes
-  try { if (G.token && !remembered) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
-  try { [HINT_KEY, SHEET_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  try { if (G.token) google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) {}
+  try { [HINT_KEY, SHEET_KEY, 'hoa-remember', 'hoa-remember-pref'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
   await fop('readwrite', st => st.clear()); location.href = location.pathname;
 };
 
@@ -1620,13 +1570,7 @@ $('#demoReset').onclick = async () => { if (await ask('Start the demo town over?
 function demoLogin() { try { sessionStorage.removeItem(DEMO_KEY); } catch (e) {} location.href = location.pathname; }
 $('#demoLogin').onclick = demoLogin;
 let inDemo = false; try { inDemo = sessionStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}
-if (!CFG.clientId || inDemo) enterDemo();
-else if (getSid() && helperUrl()) (async () => { // remembered: straight in, no click
-  gate('wait', 'Signing in…');
-  let ok = false; try { ok = await tokenFromHelper(); } catch (e) {}
-  if (!ok) return gate('signin');
-  try { await afterSignIn(); } catch (e) { gate('signin', e.message); } })();
-else gate('signin');
+if (!CFG.clientId || inDemo) enterDemo(); else gate('signin');
 
 }
 </script>
