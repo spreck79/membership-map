@@ -625,7 +625,7 @@ function render(el, ctx, st) {
         <div class="up-acts">${upBtn('older', 'Upload dues lists', '.xlsx,.xls,.xlsm,.csv')}</div></div>
       <div class="up"><div class="up-h"><span class="upn">2</span><h4>HOA record: money and activities</h4></div>
         <p><b>What it's for:</b> the budget check (do dues cover spending?) and the letters and events next to each year's members.</p>
-        <p><b>What to upload:</b> one sheet, one row for each thing: dues collected, a donation, the flower bill, a letter, the picnic. Columns: Date, Item, Type, Amount, Sent to, How many, Notes. The picnic is one row: it is an event and a cost.</p>
+        <p><b>What to upload:</b> one sheet, one row for each thing: the flower bill, the mowing, a letter, the picnic. Dues are not needed here: they come from the house list. Columns: Date, Item, Type, Amount, Sent to, How many, Notes. The picnic is one row: it is an event and a cost.</p>
         <p><span class="ftag">.xlsx</span><span class="ftag">.xls</span><span class="ftag">.csv</span></p>
         ${status(rec.length > 0, rec.length ? `Added: ${plural(rec.length, 'row')}, ${M.budget.length ? `money for ${M.budget.map(b => b.y).join(', ')}` : 'no money rows'}, ${plural(M.events.length, 'letter or event', 'letters or events')}` : 'Not added yet')}
         <div class="up-acts">${upBtn('record', rec.length ? 'Upload a new record' : 'Upload HOA record', '.xlsx,.xls,.xlsm,.csv')} <button class="link" data-tpl="record">Get a blank template</button>${rec.length ? ` <button class="link" data-clear="record">Remove</button>` : ''}</div></div>

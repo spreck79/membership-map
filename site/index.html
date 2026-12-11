@@ -1062,7 +1062,7 @@ function job(fn) {
 }
 function failed(err) {
   if (err && (err.status === 403 || err.status === 404)) { status('Google refused the change: this Google account can look at the HOA Sheet but not change it. Ask the HOA to give it edit access to the folder.', true); return; }
-  status('Could not save to the Google Sheet: ' + ((err && err.message) || 'unknown problem') + '. The change is still on this page: try again, or click Download Excel to keep a copy.', true);
+  status('Could not save to the Google Sheet: ' + ((err && err.message) || 'unknown problem') + '. The change is still on this page: try again, or use ⚙ > Download the house list (Excel) to keep a copy.', true);
 }
 // View-only people (Viewer access to the HOA Sheet) see no way to change anything: only looking and downloading.
 function viewOnlyLook() {

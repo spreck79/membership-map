@@ -1,68 +1,55 @@
 # HOA membership map
 
-**Type:** a website (plain HTML/CSS/JS) on GitHub Pages. It keeps its data in a Google Sheet.
+**Type:** a website (plain HTML, CSS and JavaScript) published on GitHub Pages. Its data lives in a Google Sheet in the HOA's own Google Drive.
 
-**Live page:** https://spreck79.github.io/membership-map/ (sign-in only; it shows nothing to people the HOA hasn't shared its folder with). [Privacy](https://spreck79.github.io/membership-map/privacy.html)
+A map of a neighborhood where each house is colored by whether the household paid its HOA dues. The board signs in with Google and uses four tabs: **Map** (who paid, click a house to edit it), **Breakdown** (how membership and money are going, what to do next, PDFs for the board and the public), **Mailings** (dues letters and mailing labels) and **History** (every change, with undo).
 
-A map of a neighborhood where each lot is shaded by whether the household is a member of the homeowners association. It's built for an HOA board to use together.
+**Live page:** https://spreck79.github.io/membership-map/ · [Privacy](https://spreck79.github.io/membership-map/privacy.html)
 
-- **Map:** each lot shows its owner, membership and dues. Click a lot to edit it, and pick a year to see who paid that year.
-- **Breakdown:** what's going on with membership and what to do next. It also makes PDFs for the board (with names) and for the public (no names or addresses).
-- **Mailings:** merge a Word letter, print mailing labels and return labels, and download the list.
-- **History:** every change, who made it, and the original uploaded file. Switch a change off to undo it.
+## Try the demo
 
-## Where the data lives (and why the code holds none)
+Open the live page and click **Look around a demo neighborhood** under the sign-in button. It opens Willow Creek Estates, a made-up town. Everything works, and your changes stay only in your own browser.
 
-This code is public, but it contains **no HOA data at all**: no names, addresses, dues, map or neighborhood name. Everything lives in the HOA's own Google Drive folder:
+## Start your own, or take it over
 
-| In the HOA's Drive folder | What it is |
-| --- | --- |
-| **HOA membership** (Google Sheet) | Tabs: *Houses* (one row per house), *HOA record* (money in and out, letters, events), *Change history*, *Settings* |
-| **_data** folder | The page's own files, in three folders: |
-| _data / **Map (do not edit)** | The private map file: the map, photos, addresses, logo and the neighborhood's name |
-| _data / **Original files (do not edit)** | Every file uploaded through the page, named with its date |
-| _data / **History copies (do not edit)** | Copies of the whole list, so loading a new list can be undone |
-| **Mailings** folder | Letters: every Word file or Google Doc in it shows up in the Mailings tab's letter list |
+- **Starting a map for your own HOA?** Follow [docs/moving-it.md](docs/moving-it.md), part A. Or let Claude walk you through it: open a chat with Claude and paste
 
-People open the page and click **Sign in with Google**. The page shows the data only if their Google account has access to that folder. Everyone else sees "access denied." Changes save straight to the Sheet, and everyone's page picks them up within about 15 seconds. You can also edit the Sheet directly in Google Sheets.
+  ```
+  Read https://raw.githubusercontent.com/spreck79/membership-map/main/docs/setup-with-claude.md and help me set up the HOA membership map for my HOA.
+  ```
 
-## Using it
+- **Taking over an HOA's map from the person who runs it now?** Follow [docs/moving-it.md](docs/moving-it.md), part B.
+- **On the board and just using it?** Read [docs/using-it.md](docs/using-it.md).
+- **Something looks odd?** See [Good to know](docs/moving-it.md#good-to-know-things-that-tripped-us-up): the surprises we already hit, and what to do.
 
-1. Share the HOA's Drive folder with each board member's Google account: **Editor** to make changes, **Viewer** to look.
-2. Send them the page link. The first time they sign in, Google warns that it "hasn't verified this app": they click **Advanced**, then go on to the app, once.
-3. To remove someone, remove them from the folder's sharing.
+## No HOA data in this code
 
-**Live planes:** planes flying over the neighborhood show on the map, through a small relay script in the HOA owner's Google account (`src/plane-relay.gs`). See [docs/moving-it.md](docs/moving-it.md).
+This code is public, but it holds **no HOA data**: no names, addresses, dues, map or neighborhood name. All of that stays in the HOA's Google Drive folder. Only people the HOA shares that folder with can see anything; everyone else gets the demo.
 
-## Running it on your own computer
+## Try it on your own computer
 
-Serve the `site/` folder on port 8765, which the sign-in setup allows:
+Serve the `site` folder on port 8765 (the port the Google sign-in setup allows), then open http://localhost:8765:
 
 ```
 python -m http.server 8765 --directory site
 ```
 
-Then open http://localhost:8765.
-
 ## Publishing
 
-Every push to `main` publishes the `site/` folder to GitHub Pages (`.github/workflows/pages.yml`). The Google sign-in key is in `site/config.js`. It's not a secret: it only works from the addresses listed in its Google Cloud setup.
+Every push to the `main` branch publishes the `site` folder to GitHub Pages by itself, in about a minute (`.github/workflows/pages.yml`). While publishing, it stamps each script with the new version, so browsers load the new code instead of an old saved copy.
 
-## Moving it to a new owner or another HOA
+## Docs
 
-**Setting it up for your own HOA? Let Claude help.** Open a chat with Claude and paste this:
-
-```
-Read https://raw.githubusercontent.com/spreck79/membership-map/main/docs/setup-with-claude.md and help me set up the HOA membership map for my HOA.
-```
-
-Claude walks you through it step by step: GitHub, Google sign-in, the Drive folder, the house list, and building your neighborhood's map file. Building the map file works best in Claude Code, which can run the code that builds it.
-
-- [docs/moving-it.md](docs/moving-it.md): moving the page, the sign-in key, the Drive folder and the plane relay to a new owner, or starting fresh.
-- [docs/house-list.md](docs/house-list.md): the Google Sheet's tabs and columns, with a [template](docs/templates/hoa-membership-template.xlsx).
-- [docs/making-a-map-file.md](docs/making-a-map-file.md): making the private map file for another neighborhood.
-- [docs/setup-with-claude.md](docs/setup-with-claude.md): the instructions Claude follows to help.
+| File | What it covers |
+| --- | --- |
+| [docs/moving-it.md](docs/moving-it.md) | Every setup step: start your own (part A), take one over (part B), the Settings tab, and Good to know |
+| [docs/using-it.md](docs/using-it.md) | A short guide for board members: the four tabs and the common jobs |
+| [docs/house-list.md](docs/house-list.md) | The Google Sheet's tabs and columns, with a [template](docs/templates/hoa-membership-template.xlsx) |
+| [docs/making-a-map-file.md](docs/making-a-map-file.md) | Making the private map file for a neighborhood |
+| [docs/setup-with-claude.md](docs/setup-with-claude.md) | The instructions Claude follows to help someone set it up |
 
 ## License
 
-The code is MIT licensed: see [LICENSE](LICENSE). The spreck79 name, logos, icons, banners and lettering are not covered by the license; all rights reserved. Map credits for each neighborhood are kept in its private map file and shown on the map. Live plane data comes from [adsb.lol](https://www.adsb.lol/) under the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/), credited on the map.
+The code and other project files are MIT licensed, "Copyright (c) 2026 spreck79": see [LICENSE](LICENSE). The spreck79 name, logos, icons, banners and lettering are **not** covered by the MIT license: all rights reserved.
+
+Map credits for each neighborhood are kept in its private map file and shown on the map. Live plane data comes from [adsb.lol](https://www.adsb.lol/) under the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/), credited on the map.
