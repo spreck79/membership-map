@@ -329,9 +329,39 @@ code{font:13px ui-monospace,Consolas,monospace;background:light-dark(#f1ece2,#2a
 #bd .ust{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--mute)}#bd .ust i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--bd-pace)}#bd .ust.ok{color:var(--ink)}#bd .ust.ok i{background:var(--yes)}
 #bd .up-acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:auto;padding-top:6px}
 #bd .up .btn{background:var(--bd-gold);color:var(--on-brand);border-color:var(--bd-gold)}
+/* Type in the money: a few fields in one row, the typed entries below with a trash button each */
+#bd .mny{margin-top:16px}#bd .mny h4.mt{margin:8px 0 0}
+#bd .mny-f{display:grid;grid-template-columns:minmax(200px,2fr) 92px minmax(150px,2fr) minmax(110px,1fr) auto;gap:10px;align-items:end}
+#bd .mny-f label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute);min-width:0}
+#bd .mny-f button.primary{background:var(--bd-gold);color:var(--on-brand);border-color:var(--bd-gold);min-width:84px}
+#bd .mny-msg{min-height:1.5em;font-weight:600;color:var(--yes)}#bd .mny-msg.bad{color:var(--no)}#bd .mny-msg:empty{min-height:0}
+#bd .mny-t td{vertical-align:middle}#bd .mny-t td:last-child,#bd .mny-t th:last-child{width:52px;text-align:right}
+#bd .mny .mic{width:40px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mute)}#bd .mny .mic:hover{border-color:#c0392b;color:#e57368}
+@media(max-width:760px){#bd .mny-f{grid-template-columns:1fr 1fr}#bd .mny-f .mny-kind,#bd .mny-f .mny-what{grid-column:1/-1}#bd .mny-f button{grid-column:1/-1}}
 #bd .vtag{display:inline-block;margin:0 0 12px!important;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;color:var(--mute);background:var(--bd-track)}#bd .vtag.ok{color:var(--bd-goldink);background:var(--bd-goldsoft)}
+/* the one money goal: members needed to cover the regular yearly costs (only with an HOA record) */
+#bd .kpis.k5{grid-template-columns:repeat(5,minmax(0,1fr))}#bd .kpis.k5 b{font-size:clamp(24px,2.6vw,34px)}
+#bd .neg{color:light-dark(#b32b2b,#ff8a7a);font-weight:700}
+#bd .bd-goal{margin:0 0 28px;padding:16px 20px 14px;border-radius:12px;background:var(--bd-goldsoft)}
+#bd .bd-goal .gl-t{margin:0;font-size:16px;line-height:1.45}
+#bd .gl-bar{position:relative;height:14px;border-radius:7px;background:var(--bd-track);margin:14px 0 30px}
+#bd .gl-bar>span{display:block;height:100%;border-radius:7px;background:var(--bd-bar)}
+#bd .gl-bar>i{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--bd-goldink)}
+#bd .gl-bar>i em,#bd .gl-ln em{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:12.5px;font-weight:700;color:var(--bd-goldink)}
+#bd .gl-bar>i.l em{left:0;transform:none}#bd .gl-bar>i.r em{left:auto;right:0;transform:none}
+#bd .bd-goal p.small{margin:0}
+#bd .cols{position:relative}
+#bd .gl-ln{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--bd-goldink);z-index:1;pointer-events:none}
+#bd .gl-ln em{top:auto;bottom:3px;left:auto;right:0;transform:none;background:var(--panel);padding:0 4px;border-radius:4px}
+#bd .yrs-money>div+div{margin-top:28px}
+#bd .pl-gain .pl-gap{font-weight:700;color:var(--bd-goldink);margin-top:2px}
+#bd .res.r2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#bd .res>div.short b{color:light-dark(#b32b2b,#ff8a7a)}
+#bd .res.gap2{margin-bottom:30px}#bd .res.gap2>div b{color:var(--bd-goldink)}
+#bd .pb{position:relative}#bd .pb i.need{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--bd-goldink);z-index:1}
+#bd .lgd i.k-need{width:3px;border-radius:2px;background:var(--bd-goldink);box-shadow:none}
 @media(max-width:860px){.two{grid-template-columns:1fr}
-  #bd .kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}#bd .kpis>div:nth-child(3){padding-left:0;border-left:0}
+  #bd .kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}#bd .kpis>div:nth-child(3),#bd .kpis>div:nth-child(5){padding-left:0;border-left:0}#bd .kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))}
   #bd .cols2{grid-template-columns:1fr}
   #bd .play{grid-template-columns:1fr;grid-template-areas:"res" "knobs" "chart";grid-template-rows:none}
   #bd .bd-sec{padding:24px 24px 26px}#bd .bd-nav{top:0}#bd{overflow:visible}}
@@ -1347,7 +1377,7 @@ async function useLetter(id) {
 }
 // Tabs: Map and Breakdown
 const latestYear = () => years.find(x => rows.some(q => num(q[x]) > 0)) || years[0];
-const ctx = () => ({ rows, D, years, akey, rowAddr, num, nameOf: H.envelope, info: G.set || {}, extra: more, letter: mailState.tpl && mailState.tpl.name, upload: uploadMore, template: templateMore, clearExtra: clearMore, openMail, pdf: downloads ? makePdf : null });
+const ctx = () => ({ rows, D, years, akey, rowAddr, num, nameOf: H.envelope, info: G.set || {}, extra: more, letter: mailState.tpl && mailState.tpl.name, upload: uploadMore, template: templateMore, clearExtra: clearMore, addMoney, dropMoney, openMail, pdf: downloads ? makePdf : null });
 function openMail(group) { if (group) mailState.group = group; if (mailState.out) mailState.out.clear(); location.hash = 'mail'; showTab(); $('#mail').scrollTop = 0; }
 // uploads in the Breakdown tab: older years' dues, the mailings and events record, the budget
 async function sheetRows(file, want) {
@@ -1384,13 +1414,34 @@ async function uploadMore(kind, file) {
 async function templateMore(kind) {
   try {
     await lib(XLSX_URL);
-    const head = H.REC_COLS, ex = [['2026-03-15', 'Spring dues letter', 'Letter', '120', 'Everyone', '356', 'Printing and postage'], ['2026-04-30', 'Dues collected', 'Dues', '12555', '', '', ''],
-      ['2026-05-20', 'Entrance flowers', 'Expense', '1800', '', '', ''], ['2026-06-20', 'Summer picnic', 'Event', '450', 'Everyone', '', 'About 60 came'], ['2026-09-10', 'Welcome letters', 'Letter', '', 'New owners', '6', '']];
+    const head = H.REC_COLS, ex = [['2026-03-15', 'Spring dues letter', 'Letter', '120', 'Everyone', '356', 'Printing and postage'], ['2026-01-01', 'Bank account', 'Starting balance', '9400', '', '', 'Money in the bank at the start of the year'],
+      ['2026-05-20', 'Entrance flowers', 'Expense', '1800', '', '', ''], ['2026-06-20', 'Summer picnic', 'Event', '450', 'Everyone', '', 'About 60 came'], ['2026-07-02', 'Storm cleanup', 'One-off', '900', '', '', 'A one-time repair: not expected every year'],
+      ['2026-09-10', 'Welcome letters', 'Letter', '', 'New owners', '6', ''], ['2030', 'Brick wall', 'Planned repair', '30000', '', '', 'A future cost: not counted as spending']];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...ex]), 'HOA record');
     await offer('hoa-record-template.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
   } catch (err) { status('Could not build the template: ' + err.message, true); }
 }
-async function clearMore(kind) { if (await ask('Remove the HOA record from this page? You can switch this off in History to get it back.', [['yes', 'Remove it'], ['', 'Keep it']]) !== 'yes') return; more[kind] = []; saveMore({ label: 'Removed the HOA record' }); renderBreakdown(); status('Removed. Switch it off in History to get it back.'); }
+// "Type in the money" on the Breakdown tab: each entry is one more HOA record row, marked "Typed in <when>" in Notes,
+// so it is saved and synced like an uploaded row and shows in History (where it can be switched off).
+const recSort = (a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0);
+function addMoney(v) {
+  if (G.ready && !canWrite) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0'), at = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const [e] = H.parseRecord([H.REC_COLS, [v.year, v.item, v.type, String(v.amt), '', '', `Typed in ${at}`]]);
+  more.record = [...more.record, e].sort(recSort);
+  saveMore({ label: `Typed in: ${v.label}, ${v.year}, ${v.item}, ${money(v.amt)}` }); renderBreakdown();
+}
+async function dropMoney(e) {
+  if (!e || (G.ready && !canWrite)) return;
+  const amt = money(+String(e.Amount).replace(/[$,]/g, '') || 0);
+  if (await ask(`<b>Delete "${esc(e.year)}, ${esc(e.Item)}, ${esc(amt)}"?</b><br><br>The money sections update right away. You can get it back by switching the change off in History.`, [['yes', 'Delete it'], ['', 'Keep it']]) !== 'yes') return;
+  const key = x => [x.Date, x.Item, x.Type, x.Amount, x.Notes].join('|');
+  let i = more.record.indexOf(e); if (i < 0) i = more.record.findIndex(x => key(x) === key(e)); if (i < 0) return;
+  more.record = more.record.filter((_, j) => j !== i);
+  saveMore({ label: `Deleted typed-in money: ${e.year}, ${e.Item}, ${amt}` }); renderBreakdown(); status(`Deleted ${e.year}, ${e.Item}. Switch it back on in History if that was a mistake.`);
+}
+async function clearMore(kind) { const nT = more.record.filter(e => /^typed in\b/i.test(e.Notes || '')).length;
+  if (await ask(`Remove the HOA record from this page${nT ? `, including the ${nT} money ${nT === 1 ? 'entry' : 'entries'} typed in by hand` : ''}? You can switch this off in History to get it back.`, [['yes', 'Remove it'], ['', 'Keep it']]) !== 'yes') return; more[kind] = []; saveMore({ label: 'Removed the HOA record' }); renderBreakdown(); status('Removed. Switch it off in History to get it back.'); }
 const bdState = { Y: null, src: '' };
 function renderBreakdown() {
   if ($('#bd').hidden || !D) return;

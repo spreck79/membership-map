@@ -76,7 +76,8 @@ function model(ctx, Y, opts = {}) {
   M.useLoss = M.useBase > (S.common || 80) ? (opts.loss ?? 0) : 0; // only when dues go up, in the first year
   const paidNow = HH.filter(x => x.y > 0).map(x => x.y);
   const avgAt = b => paidNow.length ? paidNow.reduce((a, v) => a + Math.max(v, b), 0) / paidNow.length : b;
-  M.avgPlan = avgAt(M.useBase);
+  // one dues-per-member figure everywhere: what members paid on average (the dues list); a higher usual payment adds its rise on top
+  M.avgPlan = M.avg + avgAt(M.useBase) - avgAt(S.common || 80);
   // year by year: renewals + lapsed won back + new members + new owners who join; dues at the average payment
   const run = (rr, nn, ww, tt, jj, av, lose = 0) => { const out = []; let m = tot, L = HH.filter(x => x.typ === 'lapsed').length;
     for (let i = 1; i <= 5; i++) { const kept = rr * m * (i === 1 ? 1 - lose : 1), back = ww * L, add = nn + tt * jj; const m2 = Math.min(S.hh.Total, Math.round(kept + back + add)); L = Math.max(0, m - kept); m = m2; out.push({ y: +Y + i, m, d: m * av }); } return out; };
@@ -151,26 +152,38 @@ function model(ctx, Y, opts = {}) {
 
   // Mailings and events, and the budget (uploaded in the Breakdown tab or kept in the Excel file)
   const X = ctx.extra || {};
-  const rec = X.record || [];
+  // planned repairs (future costs) and "savings in the bank" are not money in or out: they only feed the Savings plan
+  const recAll = X.record || [], rec = recAll.filter(e => !isPlan(e) && !isBank(e));
   M.events = rec.filter(e => e.act).map(e => ({ ...e, What: e.Item, Cost: e.Amount }));
   M.evByYear = {}; M.events.forEach(e => { (M.evByYear[e.year || '?'] ||= []).push(e); });
   const bud = rec.filter(e => e.money).map(e => ({ Year: e.year, Item: e.Item || e.Type, Type: e.money, Amount: e.Amount })), bY = {};
   bud.forEach(b => { const o = bY[b.Year] ||= { y: b.Year, inc: 0, exp: 0, dues: 0, items: {} }; const a = num(b.Amount);
-    if (b.Type === 'Income') { o.inc += a; if (/dues/i.test(b.Item)) o.dues += a; } else { o.exp += a; o.items[b.Item || 'Other'] = (o.items[b.Item || 'Other'] || 0) + a; } });
+    if (b.Type === 'Income') { if (!/dues/i.test(b.Item)) o.inc += a; } else { o.exp += a; o.items[b.Item || 'Other'] = (o.items[b.Item || 'Other'] || 0) + a; } });
+  Object.values(bY).forEach(o => { o.dues = (M.hist.find(h => h.y === o.y) || {}).d || 0; o.inc += o.dues; }); // dues: what the house list says was paid that year
   M.budget = Object.values(bY).sort((a, b) => a.y.localeCompare(b.y));
   if (M.budget.length) {
     const last = M.budget[M.budget.length - 1];
-    M.spend = last.exp; M.spendYear = last.y;
+    M.fin = moneyTrends(rec, { H: S.hh.Total, hist: M.hist, avg: M.avg, base0: M.base0 });
+    // one-off costs and money put into savings do not come every year, so dues are compared with regular yearly costs
+    M.spend = M.fin ? M.fin.L.reg : last.exp; M.spendYear = last.y; M.spendWhat = M.fin ? 'regular yearly costs' : 'yearly costs';
     M.otherInc = last.inc - last.dues; // income that is not dues (donations, interest, ...)
-    M.breakEven = M.avgPlan ? Math.ceil(Math.max(0, M.spend - M.otherInc) / M.avgPlan) : 0;
+    // THE goal: paying members needed to cover the regular yearly costs, at what members pay on average. Every section uses this one.
+    const left = S.dY.Total + M.otherInc - M.spend, need = M.avg ? Math.ceil(Math.max(0, M.spend - M.otherInc) / M.avg) : 0, base1 = S.common || 80;
+    let duesNeed = null; if (left < 0 && paidNow.length) for (let b = base1 + 5; b <= base1 + 2000; b += 5) if (paidNow.reduce((a, v) => a + Math.max(v, b), 0) + M.otherInc >= M.spend) { duesNeed = b; break; }
+    M.goal = { need, have: tot, more: Math.max(0, need - tot), all: need > S.hh.Total, ok: left >= 0, left, gap: Math.max(0, -left), per: M.avg, cost: M.spend, other: M.otherInc, y: last.y, duesNeed, base: base1 };
+    M.breakEven = need;
+    // regular costs in a later year grow at the record's rate (the same curve as "The next years")
+    M.costAt = yy => M.fin ? M.fin.L.reg * Math.pow(1 + M.fin.rate, Math.max(0, +yy - +M.fin.L.y)) : M.spend;
+    const money1 = (p, per) => { const cost = M.costAt(p.y); return { y: p.y, cost, left: p.d + M.otherInc - cost, need: per ? Math.ceil(Math.max(0, cost - M.otherInc) / per) : 0 }; };
+    M.projMoney = M.proj.map(p => money1(p, M.avgPlan)); M.paceMoney = M.base0.map(p => money1(p, M.avg));
     M.topCosts = Object.entries(last.items).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    M.save = savingsPlan(M, ctx.info || {}, Y);
-    M.fin = moneyTrends(rec, { H: S.hh.Total, hist: M.hist, avg: M.avgPlan, base0: M.base0 });
+    M.save = savingsPlan(M, ctx.info || {}, Y, recAll);
   }
   M.trend = memberTrends(M);
 
   // Growth plan: the moves that add the most members, each with its Mailings group
-  const gain = (m2) => ({ m: m2, d: m2 * M.avgPlan });
+  // dollars at what members pay on average; with a money record, each move also shows the share of the gap it closes
+  const gain = (m2) => ({ m: m2, d: m2 * M.avg, share: M.goal && M.goal.gap ? Math.min(1, m2 * M.avg / M.goal.gap) : null });
   const plan = [];
   const L = M.lapsed.length;
   if (L) plan.push({ key: 'lapsed', t: `Win back last year's members`, who: `${L} households paid in ${P} but not ${Y}`, if: `If 1 in 3 come back`, ...gain(Math.round(L / 3)), grp: `Paid ${P}, not ${Y} (win back)`,
@@ -184,9 +197,10 @@ function model(ctx, Y, opts = {}) {
   const nv = [...M.opp].sort((a, b) => b.never - a.never).filter(s => s.never > 0).slice(0, 3), nvN = nv.reduce((a, s) => a + s.never, 0);
   if (nvN) plan.push({ key: 'never', t: 'A street letter and event invite where the most homes have never paid', who: `${nvN} never-paid households on ${nv.map(s => s.name + inArea(s)).join(', ')}`, if: 'If 1 in 10 join', ...gain(Math.round(nvN / 10)),
     grp: `Never paid (${P ? P + ' or ' : ''}${Y})`, how: 'Tell them how many of their neighbors on the street already belong, what the dues pay for, and invite them to the next event.' });
-  plan.sort((a, b) => b.m - a.m);
+  plan.sort((a, b) => b.m - a.m); // most members first, which is also most of the gap closed
   M.plan = plan;
   M.duesUp = { add: 10, d: paidNow.reduce((a, v) => a + Math.max(v, M.useBase + 10), 0) - paidNow.reduce((a, v) => a + Math.max(v, M.useBase), 0) };
+  M.duesUp.share = M.goal && M.goal.gap ? Math.min(1, M.duesUp.d / M.goal.gap) : null;
 
   // What to do next
   const acts = [];
@@ -195,10 +209,14 @@ function model(ctx, Y, opts = {}) {
   const untapped = [...M.opp].filter(s => s.hh >= 8).sort((a, b) => a.mY / a.hh - b.mY / b.hh)[0];
   if (untapped) acts.push(`Send a street letter and event invite to ${untapped.name}${inArea(untapped)}: only ${untapped.mY} of ${untapped.hh} households are members.`);
   const no = M.special[2].list.filter(x => !x.member).length; if (no) acts.push(`Send a welcome letter to the ${no} new owner${no > 1 ? 's' : ''} who have not joined yet.`);
-  acts.push(`At today's pace (${pct(M.r * 100, 100)} renew, about ${M.n} new a year), membership levels off near ${M.steady0} households. Each extra renewal adds about ${money(M.avg)}.`);
-  if (M.budget && M.budget.length) acts.push(M.breakEven > tot ? `Dues do not cover spending yet: ${M.spendYear} costs need about ${M.breakEven} paying members; there are ${tot}.` : `Dues cover ${M.spendYear} spending: ${M.breakEven} paying members are enough, and there are ${tot}.`);
-  if (M.fin && M.fin.over > 0) { const F = M.fin; acts.push(`${F.L.y} spending was ${money(F.over)} more than income${F.L.one >= F.over ? `, mostly from one-off costs; regular costs alone left ${money(F.regLeft)} over` : ''}. See "Money trends".`); }
-  if (M.fin && M.fin.firstShort) acts.push(`If ${rateTxt(M.fin)}, dues at today's pace stop covering them in ${M.fin.firstShort.y}. See "Money trends".`);
+  const g = M.goal;
+  acts.push(`At today's pace (${pct(M.r * 100, 100)} renew, about ${M.n} new a year), membership levels off near ${M.steady0} households${g ? ` (${M.steady0 >= g.need ? 'enough' : 'not enough'} for the ${g.need} needed to cover costs)` : ''}. Each extra renewal adds about ${money(M.avg)}.`);
+  // the money picture comes first: covered or short, in dollars and in members, then the member moves above
+  if (g) { const F = M.fin, see = ` See "Money".`;
+    const over = F && F.over > 0 ? ` ${F.L.y} spending went ${money(F.over)} over income${F.L.one >= F.over ? ', mostly from one-off costs that need not repeat' : ''}.` : '';
+    const later = F && g.ok && F.firstShort ? ` If ${rateTxt(F)}, dues at today's pace fall short in ${F.firstShort.y}: by then it takes about ${F.firstShort.need} members.` : '';
+    acts.unshift(g.ok ? `Money: dues cover the ${M.spendWhat}. It takes ${g.need} paying members and you have ${tot}, leaving about ${money(g.left)} a year.${later}${over}${see}`
+      : `Money first: dues are ${money(g.gap)} a year short of the ${M.spendWhat}. It takes ${g.need} paying members and you have ${tot}. ${g.all ? `That is more than all ${S.hh.Total} homes, so dues have to go up too${g.duesNeed ? ` (usual dues of ${money(g.duesNeed)} instead of ${money(g.base)} would close it with today's members)` : ''}; the steps below bring in members to share the cost.` : `${g.more} more members${g.duesNeed ? `, or usual dues of ${money(g.duesNeed)} instead of ${money(g.base)},` : ''} would close the gap; the steps below bring in members.`}${over}${see}`); }
   if (fix.length) acts.push(`Fix ${fix.length} item${fix.length > 1 ? 's' : ''} in the spreadsheet so next year's numbers are clean.`);
   M.actions = acts;
   return M;
@@ -219,12 +237,16 @@ function moneyTrends(rec, o) {
   const rows = rec.filter(e => e.money && e.year).map(e => ({ y: e.year, label: String(e.Item || e.Type || 'Other').trim(), k: key(e.Item || e.Type), inc: e.money === 'Income', amt: nm(e.Amount), text: `${e.Item || ''} ${e.Notes || ''}`, type: String(e.Type || '') }));
   const yrs = [...new Set(rows.map(r => r.y))].sort(); if (!yrs.length) return null;
   const seen = {}; rows.filter(r => !r.inc).forEach(r => (seen[r.k] ||= new Set()).add(r.y));
-  const kindOf = r => { if (SAVE.test(r.text)) return SAVE_K;
-    if (/one[- ]?(off|time)/i.test(r.type) || (ONE_OFF.test(r.text) && (yrs.length < 2 || seen[r.k].size < 2))) return ONE_K;
+  // the Type column wins when it says what the cost is (typed-in rows always do: One-off, Savings, Regular)
+  const kindOf = r => { const reg = /^regular/i.test(r.type);
+    if (/one[- ]?(off|time)/i.test(r.type)) return ONE_K;
+    if (SAVE.test(r.type) || (!reg && SAVE.test(r.text))) return SAVE_K;
+    if (!reg && ONE_OFF.test(r.text) && (yrs.length < 2 || seen[r.k].size < 2)) return ONE_K;
     return (KINDS.find(([, re]) => re.test(r.label)) || ['Other'])[0]; };
   const mem = y => (o.hist.find(h => h.y === y) || {}).m || 0;
   const Y = yrs.map(y => { const rs = rows.filter(r => r.y === y), o2 = { y, inc: 0, dues: 0, exp: 0, reg: 0, one: 0, save: 0, kinds: {}, items: {}, ones: [] };
-    rs.forEach(r => { if (r.inc) { o2.inc += r.amt; if (/dues/i.test(r.label)) o2.dues += r.amt; return; }
+    o2.dues = (o.hist.find(h => h.y === y) || {}).d || 0; o2.inc += o2.dues; // dues come from the house list
+    rs.forEach(r => { if (r.inc) { if (!/dues/i.test(r.label + ' ' + r.type)) o2.inc += r.amt; return; }
       const k = kindOf(r); o2.exp += r.amt; o2.kinds[k] = (o2.kinds[k] || 0) + r.amt;
       if (k === ONE_K) { o2.one += r.amt; o2.ones.push({ l: r.label, v: r.amt }); } else if (k === SAVE_K) o2.save += r.amt; else o2.reg += r.amt;
       const it = o2.items[r.k] ||= { l: r.label.replace(/\s*\b(19|20)\d\d\b/g, ''), v: 0, k }; it.v += r.amt; });
@@ -239,9 +261,9 @@ function moneyTrends(rec, o) {
   // the regular costs that grew the most from last year
   const ups = Pv ? Object.entries(L.items).filter(([k, it]) => it.k !== ONE_K && it.k !== SAVE_K).map(([k, it]) => ({ l: it.l, v: it.v - ((Pv.items[k] || {}).v || 0), was: (Pv.items[k] || {}).v || 0 })).filter(u => u.v > 0).sort((a, b) => b.v - a.v).slice(0, 5) : [];
   const H = o.H || 1, other = L.other, avg = o.avg || 1, mL = L.m || o.hist.length && o.hist[o.hist.length - 1].m || 0;
-  // dues per member as the record shows them (dues collected / members that year), so the years ahead match the record
-  const avgR = L.dues && mL ? L.dues / mL : avg;
-  const now = { perHome: L.exp / H, regPerHome: L.reg / H, perMember: mL ? L.exp / mL : 0, duesPer: mL ? L.dues / mL : 0, needPer: mL ? Math.max(0, L.reg - other) / mL : 0, needM: Math.ceil(Math.max(0, L.reg - other) / avgR), m: mL };
+  // dues per member: what members paid on average on the dues list, the same figure as every other section, so "short" and "covered" never disagree
+  const avgR = avg;
+  const now = { perHome: L.exp / H, regPerHome: L.reg / H, perMember: mL ? L.exp / mL : 0, duesPer: avg, needPer: mL ? Math.max(0, L.reg - other) / mL : 0, needM: Math.ceil(Math.max(0, L.reg - other) / avgR), m: mL };
   const ahead = o.base0.slice(0, 5).map(p => { const n = +p.y - +L.y, cost = L.reg * Math.pow(1 + rate, Math.max(0, n)), dues = p.m * avgR;
     return { y: p.y, cost, m: p.m, dues, left: dues + other - cost, need: Math.ceil(Math.max(0, cost - other) / avgR), per: p.m ? Math.max(0, cost - other) / p.m : 0 }; });
   const over = L.exp - L.inc, firstShort = ahead.find(a => a.left < 0);
@@ -276,20 +298,100 @@ const rateTxt = F => F.rate ? `regular costs keep rising ${(Math.round(F.rate * 
 
 // ---------- on-screen tab ----------
 // Same story, same order as the PDF: summary, members, over the years, money, growth, plan, projection, dues, joining, owners, streets, cleanup.
-// Savings year by year at today's pace and if half the homes joined, with one big cost.
-// From the Settings tab: "Savings" (money in the bank now) and "Big cost" (e.g. "Genesee Road entrance roof, $25,000, 2030").
-function savingsPlan(M, I, Y) {
-  const nmb = v => +String(v || '').replace(/[^0-9.]/g, '') || 0, sav0 = nmb(I['Savings']), H = M.S.hh.Total;
+// Savings year by year at today's pace and if half the homes joined, with the planned repairs.
+// Money in the bank now: the newest "Savings in the bank" row of the HOA record (typed in on the Breakdown tab), else Settings "Savings".
+// Planned repairs: every "Planned repair" row of the HOA record (each in its own year), plus Settings "Big cost"
+// (e.g. "Genesee Road entrance roof, $25,000, 2030") if there is one.
+const isPlan = e => /^planned/i.test(String(e.Type || '').trim());
+const isBank = e => /^(starting balance|opening balance|in the bank|savings in the bank|bank balance|savings balance)/i.test(String(e.Type || '').trim());
+const isTyped = e => /^typed in\b/i.test(String(e.Notes || '').trim());
+// the kinds on the "Type in the money" form: [key, label, Type written in the record, what to write when "What" is left empty]
+// Dues are not typed here: they come from the house list (what each household paid that year).
+const MONEY_KINDS = [['bank', 'Starting balance (money in the bank)', 'Starting balance', 'Starting balance'],
+  ['reg', 'Money out, regular (mowing, lights…)', 'Regular', 'Regular costs, total'], ['one', 'Money out, one-time repair', 'One-off', 'One-time repair'],
+  ['plan', 'Planned repair (future)', 'Planned repair', 'Planned repair'], ['in', 'Other money in (interest, fundraisers…)', 'Income', 'Other income']];
+const MK = k => MONEY_KINDS.find(x => x[0] === k);
+const kindOfRow = e => isPlan(e) ? MK('plan') : isBank(e) ? MK('bank') : MONEY_KINDS.find(k => k[2].toLowerCase() === String(e.Type || '').trim().toLowerCase()) || null;
+function savingsPlan(M, I, Y, recAll = []) {
+  const nmb = v => +String(v || '').replace(/[^0-9.]/g, '') || 0, H = M.S.hh.Total;
+  const banks = recAll.filter(e => isBank(e) && +e.year <= +Y && nmb(e.Amount) > 0)
+    .sort((a, b) => a.year.localeCompare(b.year) || (Date.parse(a.Date) || 0) - (Date.parse(b.Date) || 0) || String(a.Notes || '').localeCompare(String(b.Notes || '')));
+  const bank = banks[banks.length - 1], carried = bank ? (M.budget || []).filter(b => +b.y >= +bank.year && +b.y <= +Y).reduce((t, b) => t + b.inc - b.exp, 0) : 0;
+  const sav0 = bank ? Math.round(nmb(bank.Amount) + carried) : nmb(I['Savings']);
+  const savFrom = bank ? `starting balance of ${'$' + nmb(bank.Amount).toLocaleString('en-US')} at the start of ${bank.year}${carried ? `, ${carried >= 0 ? 'plus' : 'less'} ${'$' + Math.abs(Math.round(carried)).toLocaleString('en-US')} left over since` : ''}` : I['Savings'] ? 'from Settings' : '';
   const bc = String(I['Big cost'] || ''), bcAmt = Math.max(0, ...(bc.replace(/\b20\d\d\b/g, '').match(/\d[\d,]*(\.\d+)?/g) || []).map(nmb)),
     bcYear = +((bc.match(/\b20\d\d\b/g) || []).pop() || 0), bcName = bc.split(',')[0].replace(/\$.*/, '').trim() || 'A big repair';
-  const big = bcAmt && bcYear > +Y ? { amt: bcAmt, y: bcYear, name: bcName } : null;
-  const yrs = Math.min(8, Math.max(5, big ? big.y - Y : 0)), half2 = Math.ceil(H / 2), spend = M.spend, other = M.otherInc || 0;
-  const left = d => d + other - spend; let a = sav0, b = sav0, c = sav0; const rows = [];
-  for (let i = 1; i <= yrs; i++) { const yy = +Y + i, k = Math.min(i, M.base0.length) - 1, p = M.base0[k], q = M.proj[k], hit = !!big && big.y === yy;
-    a += left(p.d) - (hit ? big.amt : 0); b += left(Math.max(half2, p.m) * M.avg) - (hit ? big.amt : 0); c += left(q.d) - (hit ? big.amt : 0); rows.push({ y: yy, m: p.m, a, b, c, pm: q.m, hit }); }
-  const nowLeft = left(M.S.dY.Total), atBig = big ? rows.find(r => r.y === big.y) : null;
-  const needPerYr = big ? Math.max(0, (big.amt - sav0) / (big.y - +Y)) : 0, moreM = big ? Math.max(0, Math.ceil((needPerYr - nowLeft) / (M.avg || 1))) : 0;
-  return { sav0, big, rows, nowLeft, atBig, moreM, half2, spend, other };
+  const all = [...(bcAmt && bcYear > +Y ? [{ amt: bcAmt, y: bcYear, name: bcName }] : []),
+    ...recAll.filter(e => isPlan(e) && +e.year > +Y && nmb(e.Amount) > 0).map(e => ({ amt: nmb(e.Amount), y: +e.year, name: String(e.Item || '').trim() || 'A planned repair' }))].sort((a, b) => a.y - b.y);
+  // the table runs to the last repair, at most 15 years ahead; repairs further out are named but not counted
+  const yrs = Math.min(15, Math.max(5, all.length ? all[all.length - 1].y - Y : 0)), bigs = all.filter(x => x.y <= +Y + yrs), later = all.filter(x => x.y > +Y + yrs);
+  const half2 = Math.ceil(H / 2), spend = M.spend, other = M.otherInc || 0;
+  const left = (d, yy) => d + other - (yy ? M.costAt(yy) : spend); let a = sav0, b = sav0, c = sav0; const rows = [];
+  for (let i = 1; i <= yrs; i++) { const yy = +Y + i, k = Math.min(i, M.base0.length) - 1, p = M.base0[k], q = M.proj[k], hits = bigs.filter(x => x.y === yy), cost = hits.reduce((s, x) => s + x.amt, 0);
+    a += left(p.d, yy) - cost; b += left(Math.max(half2, p.m) * M.avg, yy) - cost; c += left(q.d, yy) - cost; rows.push({ y: yy, m: p.m, a, b, c, pm: q.m, hit: hits.length > 0, hits, cost }); }
+  const nowLeft = left(M.S.dY.Total);
+  // the hardest point: the repair year where savings at today's pace are lowest
+  const atBig = bigs.length ? rows.filter(r => r.hit).reduce((w, r) => r.a < w.a ? r : w) : null;
+  // what has to be saved each year to have every repair paid for by its year
+  let cum = 0; const needPerYr = bigs.reduce((mx, x) => { cum += x.amt; return Math.max(mx, (cum - sav0) / (x.y - +Y)); }, 0);
+  const moreM = bigs.length ? Math.max(0, Math.ceil((needPerYr - nowLeft) / (M.avg || 1))) : 0;
+  return { sav0, savFrom, big: bigs.length ? bigs : null, bigs, later, rows, nowLeft, atBig, moreM, half2, spend, other };
+}
+// "Brick wall $30,000 in 2030, roof $25,000 in 2032"
+const bigList = V => V.bigs.map(x => `${x.name} ${money(x.amt)} in ${x.y}`).join(', ');
+// the Savings title: one repair names it, several say how far the plan reaches
+function bigHead(V) {
+  const r = V.atBig, short = r.a < 0, one = V.bigs.length === 1;
+  return one ? `${V.bigs[0].name} in ${V.bigs[0].y}: ${short ? `savings would be ${money(-r.a)} short at today's pace` : "savings would cover it at today's pace"}`
+    : `${V.bigs.length} planned repairs by ${V.bigs[V.bigs.length - 1].y}: ${short ? `savings would be ${money(-r.a)} short in ${r.y} at today's pace` : "savings would cover them at today's pace"}`;
+}
+
+// ---------- "Type in the money": a few fields for boards with no spreadsheet, and the list of what was typed ----------
+// Typed rows go into the HOA record like uploaded ones (Notes "Typed in <when>"), so every money section uses them.
+const MONEY_HINT = { in: "Money that is not dues: bank interest, a fundraiser, a grant. Dues come from the house list, so don't type them here.",
+  reg: "Costs that come every year. One total for the year is fine. If your uploaded record already lists that year's bills, don't type the total too, or it counts twice.",
+  one: 'A cost not expected every year, like storm cleanup or an emergency repair. It is left out of the yearly goal.',
+  plan: 'A future cost, like a brick wall in 2030. It is not counted as spending: the Savings section checks whether savings can cover it.',
+  bank: "What was in the bank at the start of that year. From there, each year's dues in and money out are added up to show savings now. The newest one counts." };
+const MONEY_EX = { in: 'Bank interest', reg: 'Total spending', one: 'Storm cleanup', plan: 'Brick wall', bank: 'Bank account' };
+const TRASH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+const nowYear = () => new Date().getFullYear();
+// check what was typed; returns { err } or the row to add
+function checkMoney(kind, yearTxt, whatTxt, amtTxt) {
+  const K = MK(kind) || MK('reg'), ny = nowYear(), plan = K[0] === 'plan';
+  const amtS = String(amtTxt || '').replace(/[$,\s]/g, ''), amt = +amtS, yS = String(yearTxt || '').trim(), y = +yS;
+  if (!/^\d{4}$/.test(yS) || y < 1950) return { err: `Type the year with four digits, like ${ny}.`, field: 'year' };
+  if (plan && y <= ny) return { err: `A planned repair is for a coming year, like ${ny + 4}. For a repair already paid, choose "Money out, one-time repair".`, field: 'year' };
+  if (plan && y > ny + 50) return { err: `Pick a year in the next 50 years.`, field: 'year' };
+  if (!plan && y > ny) return { err: `${y} hasn't come yet. For a future cost, choose "Planned repair (future)".`, field: 'year' };
+  if (!amtS || !/^\d*\.?\d+$/.test(amtS) || !(amt > 0)) return { err: 'Type the amount in dollars, like 4,500.', field: 'amt' };
+  if (amt >= 1e7) return { err: 'That amount looks too big. Type it in dollars, like 4,500.', field: 'amt' };
+  let what = String(whatTxt || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!what) what = K[3];
+  if (K[0] === 'in' && /dues/i.test(what)) return { err: 'Dues come from the house list, so they are already counted. Type only money that is not dues here.', field: 'what' };
+  return { kind: K[0], label: K[1].replace(/ \(.*\)$/, ''), type: K[2], year: yS, item: what, amt: Math.round(amt * 100) / 100 };
+}
+function moneyCard(rec, st, canAdd) {
+  const ny = nowYear(), typed = rec.map((e, i) => ({ e, i })).filter(x => isTyped(x.e)).sort((a, b) => String(b.e.Notes).localeCompare(String(a.e.Notes)) || b.i - a.i);
+  const kind = MK(st.mKind) ? st.mKind : 'reg', msg = st.mMsg; st.mMsg = null;
+  const short = e => { const k = kindOfRow(e); return k ? k[1].replace(/ \(.*\)$/, '') : e.Type; };
+  const amt = e => money(+String(e.Amount).replace(/[$,]/g, '') || 0);
+  const others = rec.filter(e => !isTyped(e) && e.money).length;
+  if (!canAdd && !typed.length) return '';
+  return `<div class="up mny${typed.length ? '' : ' edit-only'}" id="bd-money"><div class="up-h"><span class="upn">3</span><h4>Type in the money</h4></div>
+    <p class="edit-only"><b>No spreadsheet?</b> Type a year's total or one thing at a time. It is saved in the HOA record, and every money section above uses it.</p>
+    ${canAdd ? `<form class="mny-f edit-only" data-money novalidate>
+      <label class="mny-kind"><span>Kind</span><select name="kind">${MONEY_KINDS.map(k => `<option value="${k[0]}"${k[0] === kind ? ' selected' : ''}>${esc(k[1])}</option>`).join('')}</select></label>
+      <label class="mny-yr"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(st.mYear || (kind === 'plan' ? ny + 4 : ny))}"></label>
+      <label class="mny-what"><span>What</span><input name="what" maxlength="80" autocomplete="off" placeholder="e.g. ${esc(MONEY_EX[kind])}"></label>
+      <label class="mny-amt"><span>Amount ($)</span><input name="amt" inputmode="decimal" autocomplete="off" placeholder="e.g. 4,500"></label>
+      <button type="submit" class="primary">Add</button>
+    </form>
+    <p class="small mny-hint edit-only">${esc(MONEY_HINT[kind])}</p>
+    <p class="mny-msg${msg && msg.bad ? ' bad' : ''}" role="status">${msg ? esc(msg.t) : ''}</p>` : ''}
+    ${typed.length ? `<h4 class="mt">Typed in so far, newest first</h4><div class="tw"><table class="t mny-t"><thead><tr><th>Year</th><th>Kind</th><th>What</th><th class="n">Amount</th><th class="edit-only" aria-label="Delete"></th></tr></thead><tbody>
+      ${typed.map(({ e, i }) => `<tr><td>${esc(e.year)}</td><td>${esc(short(e))}</td><td>${esc(e.Item)}</td><td class="n">${amt(e)}</td><td class="edit-only">${canAdd ? `<button type="button" class="mic" data-mdel="${i}" title="Delete this entry" aria-label="Delete ${esc(e.year)} ${esc(e.Item)}">${TRASH}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${others ? `<p class="small edit-only">${plural(others, 'money row')} from your uploaded record ${others === 1 ? 'is' : 'are'} not listed here. Upload a new record to add more; "Remove" above takes the whole record away${typed.length ? ', typed entries too' : ''}.</p>` : ''}</div>`;
 }
 
 function bars(rows, o = {}) {
@@ -329,8 +431,11 @@ function render(el, ctx, st) {
   const tBudget = M.budget.length ? (M.breakEven > tot ? `Dues do not cover ${M.spendYear} spending yet` : `Dues cover ${M.spendYear} spending, with ${tot - M.breakEven} members to spare`) : '';
   const tPlay = M.planDiffers ? `With your plan, about ${lastP.m} members by ${lastP.y} (today's pace: ${last0.m})` : `At today's pace, membership levels off near ${M.steady0} households`;
   const nPlanMax = Math.max(1, ...M.plan.map(p => p.m));
+  // the one goal (only with a money record): members needed to cover the regular yearly costs
+  const g = M.goal, gNeg = v => v < 0 ? `<span class="neg">${money(-v)} short</span>` : `covers costs`;
+  const gSay = () => g.ok ? `${g.need} paying members cover the ${M.spendWhat}; you have ${tot}, ${tot - g.need} to spare` : g.all ? `It takes ${g.need} members to cover the ${M.spendWhat}, more than all ${H} homes: dues have to go up too` : `${g.more} more members would cover the ${M.spendWhat}: it takes ${g.need}, and you have ${tot}`;
 
-  const navItems = [['next', 'Next steps'], ['members', 'Members'], ['years', 'Over the years'], ...(M.budget.length ? [['budget', 'Money'], ...(M.fin ? [['trends', 'Money trends']] : [])] : []), ...(M.events.length ? [['events', 'Mailings and events']] : []),
+  const navItems = [['next', 'Next steps'], ['members', 'Members'], ['years', 'Over the years'], ...(M.budget.length ? (M.fin ? [['trends', 'Money'], ['budget', 'Savings']] : [['budget', 'Money']]) : []), ...(M.events.length ? [['events', 'Mailings and events']] : []),
     ['growth', 'Where to grow'], ['plan', 'Growth plan'], ['play', 'Play with the numbers'], ['dues', 'Dues'], ['predict', 'Who joins'], ['owners', 'Owners'], ['streets', 'All streets'], ['fix', 'Cleanup'], ['add', 'Add information']];
 
   el.innerHTML = `
@@ -338,11 +443,12 @@ function render(el, ctx, st) {
     <div class="bd-top"><div><p class="kick">${esc((window.PLACE || {}).name || 'HOA')} · ${esc(Y)} membership review</p>
       <h2 class="bd-h">${tot} of ${H} households paid for ${esc(Y)} (${pct(tot, H)})</h2></div>
       ${(window.PLACE || {}).logo ? `<img class="bd-logo" src="${(window.PLACE || {}).logo}\" alt=\"\" width=\"56\" height=\"56\">` : ''}</div>
-    <div class="kpis">
+    <div class="kpis${g ? ' k5' : ''}">
       <div><b>${tot}</b><span>members in ${esc(Y)}</span>${P ? `<em>${sgn(dM) || '0'} vs ${esc(P)}</em>` : ''}</div>
       <div><b>${P ? pct(S.both.Total, S.mP.Total) : '-'}</b><span>of ${esc(P || 'last year')}'s members renewed</span>${P ? `<em>${S.both.Total} of ${S.mP.Total}</em>` : ''}</div>
       <div><b>${money(S.dY.Total)}</b><span>dues collected</span>${P ? `<em>${chg(S.dY.Total, S.dP.Total)} vs ${esc(P)}</em>` : ''}</div>
       <div><b>${H - tot}</b><span>households not yet members</span>${P ? `<em>${M.lapsed.length} of them paid in ${esc(P)}</em>` : ''}</div>
+      ${g ? `<div><b>${g.need}</b><span>members needed to cover ${esc(M.spendWhat)}</span><em>${g.ok ? `you have ${tot}: covered` : g.all ? `more than all ${H} homes` : `you have ${tot}: ${g.more} short`}</em></div>` : ''}
     </div>
     <div class="bd-bar">
       <label class="yearpick">Year <select id="bdYear">${ctx.years.map(y => `<option ${y === Y ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
@@ -357,44 +463,35 @@ function render(el, ctx, st) {
 
   ${sec('members', 'Members', tMembers, `
     ${P ? `<p class="lead">${pct(S.both.Total, S.mP.Total)} of ${esc(P)}'s members renewed and ${plural(S.nw.Total, 'household')} joined for the first time. ${S.lapsed.Total} from ${esc(P)} have not renewed yet.</p>` : ''}
+    ${g ? (() => { const at = Math.min(1, g.need / (H || 1)); return `<div class="bd-goal"><p class="gl-t"><b>${esc(cap(gSay()))}.</b></p>
+      <div class="gl-bar" role="img" aria-label="${tot} members of ${H} homes; ${g.need} needed"><span style="width:${100 * tot / (H || 1)}%"></span><i class="${at > .8 ? 'r' : at < .2 ? 'l' : ''}" style="left:${100 * at}%"><em>${g.need} needed</em></i></div>
+      <p class="small">The bar is all ${H} homes; the filled part is today's ${tot} members. "Needed" is ${esc(M.spendWhat)} (${money(g.cost)} in ${esc(g.y)})${g.other ? `, less ${money(g.other)} of other income,` : ''} divided by ${money(g.per)}, what members paid on average.</p></div>`; })() : ''}
     <div class="cols2"><div class="tw"><table class="t"><thead><tr><th></th>${ONE() ? '' : '<th class="n">City</th><th class="n">Township</th>'}<th class="n">Total</th></tr></thead><tbody>
       <tr><td>Households on the list</td>${CT(S.hh.City, S.hh.Township)}<td class="n">${H}</td></tr>
       ${P ? `<tr><td>${esc(P)} members</td>${CT(S.mP.City, S.mP.Township)}<td class="n">${S.mP.Total}</td></tr>
       <tr><td>Did not renew</td>${CT('-' + S.lapsed.City, '-' + S.lapsed.Township)}<td class="n">-${S.lapsed.Total}</td></tr>
       <tr><td>New in ${esc(Y)}</td>${CT('+' + S.nw.City, '+' + S.nw.Township)}<td class="n">+${S.nw.Total}</td></tr>` : ''}
       <tr class="tot"><td>${esc(Y)} members</td>${CT(S.mY.City, S.mY.Township)}<td class="n">${tot}</td></tr>
-      <tr><td>Share of households</td>${CT(pct(S.mY.City, S.hh.City), pct(S.mY.Township, S.hh.Township))}<td class="n">${pct(tot, H)}</td></tr></tbody></table></div>
+</tbody></table></div>
       <div><h4>Share of households that are members</h4>${bars(AR.map(([a, l]) => ({ l, v: S.mY[a] / (S.hh[a] || 1), t: `${pct(S.mY[a], S.hh[a])} (${S.mY[a]} of ${S.hh[a]})`, hi: a === 'Total' })), { max: 1 })}
       ${P ? `<h4 class="mt">Renewal rate</h4>${bars(AR.map(([a, l]) => ({ l, v: S.both[a] / (S.mP[a] || 1), t: `${pct(S.both[a], S.mP[a])} (${S.both[a]} of ${S.mP[a]})`, hi: a === 'Total' })), { max: 1 })}` : ''}</div></div>
     ${P ? `<h4 class="mt">How ${esc(P)} became ${esc(Y)}, by household</h4>${legend([['k-mem', 'Paid both years'], ['k-new', `New in ${Y}`], ['k-lap', `Paid ${P}, not ${Y}`], ['k-never', 'Neither year']])}
       ${AR.map(([a, l]) => `<div class="stk-row"><span>${l} <span class="small">(${S.hh[a]})</span></span>${stack([{ k: 'k-mem', l: 'Paid both years', v: S.both[a] }, { k: 'k-new', l: `New in ${Y}`, v: S.nw[a] }, { k: 'k-lap', l: `Paid ${P}, not ${Y}`, v: S.lapsed[a] }, { k: 'k-never', l: 'Neither year', v: S.none[a] }], S.hh[a])}</div>`).join('')}` : ''}`)}
 
   ${sec('years', 'Over the years', tYears, `
-    <div class="cols2"><div><h4>Members each year</h4><div class="cols">${M.hist.map(h => { const mx = Math.max(1, ...M.hist.map(q => q.m)); return `<div class="col${h.y === Y ? ' now' : ''}"><b>${h.m}</b><span class="cb" style="height:${Math.max(4, Math.round(140 * h.m / mx))}px"></span></div>`; }).join('')}</div>
+    ${M.fin ? `<p class="lead">Members, the dues they paid, and the ${esc(M.spendWhat)} those dues have to cover, side by side. More members means more dues: the line on the chart is the ${g.need} members needed today.</p>` : ''}
+    <div class="${M.fin ? 'yrs-money' : 'cols2'}"><div><h4>Members each year</h4><div class="cols">${g ? (() => { const mx = Math.max(1, g.need, ...M.hist.map(q => q.m)); return `<i class="gl-ln" style="bottom:${Math.round(140 * g.need / mx)}px"><em>${g.need} needed</em></i>`; })() : ''}${M.hist.map(h => { const mx = Math.max(1, ...(g ? [g.need] : []), ...M.hist.map(q => q.m)); return `<div class="col${h.y === Y ? ' now' : ''}"><b>${h.m}</b><span class="cb" style="height:${Math.max(4, Math.round(140 * h.m / mx))}px"></span></div>`; }).join('')}</div>
       <div class="cyrs">${M.hist.map(h => `<span${h.y === Y ? ' class="now"' : ''}>${esc(h.y)}</span>`).join('')}</div></div>
-    <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Members</th><th class="n">Share of homes</th><th class="n">Renewed</th><th class="n">New</th><th class="n">Dues</th></tr></thead><tbody>
-    ${M.hist.map(h => `<tr><td>${esc(h.y)}</td><td class="n">${h.m}</td><td class="n">${pct(h.m, H)}</td><td class="n">${h.renewed == null ? '-' : `${h.renewed} (${pct(h.renewed, h.prev)})`}</td><td class="n">${h.nw == null ? '-' : h.nw}</td><td class="n">${money(h.d)}</td></tr>${M.events.length && (M.evByYear[h.y] || []).length ? `<tr class="ev"><td></td><td colspan="5" class="small">Mailings and events: ${(M.evByYear[h.y] || []).map(e => esc(e.What || e.Type)).join(' · ')}</td></tr>` : ''}`).join('')}</tbody></table>
+    <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Members</th><th class="n">Share of homes</th><th class="n">Renewed</th><th class="n">New</th><th class="n">${M.fin ? 'Dues in' : 'Dues'}</th>${M.fin ? '<th class="n">Regular costs out</th><th class="n">Dues vs costs</th>' : ''}</tr></thead><tbody>
+    ${M.hist.map(h => { const fy = M.fin && M.fin.years.find(q => q.y === h.y), lf = fy ? h.d + fy.other - fy.reg : 0;
+      return `<tr><td>${esc(h.y)}</td><td class="n">${h.m}</td><td class="n">${pct(h.m, H)}</td><td class="n">${h.renewed == null ? '-' : `${h.renewed} (${pct(h.renewed, h.prev)})`}</td><td class="n">${h.nw == null ? '-' : h.nw}</td><td class="n">${money(h.d)}</td>${M.fin ? `<td class="n">${fy ? money(fy.reg) : '-'}</td><td class="n">${fy ? (lf < 0 ? `<span class="neg">${money(-lf)} short</span>` : `${money(lf)} left`) : '-'}</td>` : ''}</tr>${M.events.length && (M.evByYear[h.y] || []).length ? `<tr class="ev"><td></td><td colspan="${M.fin ? 7 : 5}" class="small">Mailings and events: ${(M.evByYear[h.y] || []).map(e => esc(e.What || e.Type)).join(' · ')}</td></tr>` : ''}`; }).join('')}</tbody></table>
     ${M.hist.length < 3 ? `<p class="small">Only ${plural(M.hist.length, 'year')} of dues so far. Add older years' lists under "Add more information" and the trend and projections get much better.</p>` : ''}</div></div>`)}
-
-  ${M.budget.length ? sec('budget', 'Money', tBudget, `
-    <p class="lead">${esc(M.spendYear)} spending was ${money(M.spend)}${M.otherInc ? `, with ${money(M.otherInc)} of other income` : ''}. At ${money(M.avgPlan)} average dues that takes <b>${M.breakEven} paying members</b>; there are ${tot}.</p>
-    <div class="cols2 money"><div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Income</th><th class="n">of which dues</th><th class="n">Spending</th><th class="n">Left over</th></tr></thead><tbody>
-    ${M.budget.map(b => `<tr><td>${esc(b.y)}</td><td class="n">${money(b.inc)}</td><td class="n">${money(b.dues)}</td><td class="n">${money(b.exp)}</td><td class="n">${money(b.inc - b.exp)}</td></tr>`).join('')}</tbody></table></div>
-    <div>${M.topCosts.length ? `<h4>Biggest costs in ${esc(M.spendYear)}</h4>${bars(M.topCosts.map(([l, v]) => ({ l, v, t: money(v) })))}` : ''}</div></div>
-    ${(() => { const V = M.save, f = v => v < 0 ? `${money(-v)} short` : money(v), mx = Math.max(1, V.sav0, ...V.rows.flatMap(r => [r.a, r.b]));
-      return `<h4>Can dues keep up?</h4>
-      <p class="lead">${V.nowLeft >= 0 ? `Dues cover yearly costs, with ${money(V.nowLeft)} left over.` : `Dues are ${money(-V.nowLeft)} short of yearly costs.`}
-      ${V.big ? ` ${esc(V.big.name)}: about ${money(V.big.amt)} in ${V.big.y}. ${V.atBig.a >= 0 ? "At today's pace, savings would cover it." : `At today's pace, savings would be <b>${money(-V.atBig.a)} short</b>${V.moreM ? `; about ${V.moreM} more members would close the gap` : ''}.`}` : ''}</p>
-      <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Members at today's pace</th><th class="n">Savings at today's pace</th><th class="n">Savings if half the homes (${V.half2}) joined</th>${M.planDiffers ? '<th class="n">Savings with your plan</th>' : ''}</tr></thead><tbody>
-      <tr><td>${esc(Y)} <span class="small">now</span></td><td class="n">${tot}</td><td class="n">${V.sav0 ? money(V.sav0) : 'not given'}</td><td class="n"></td>${M.planDiffers ? '<td class="n"></td>' : ''}</tr>
-      ${V.rows.map(r => `<tr><td>${r.y}${r.hit ? ' <b class="small">big cost</b>' : ''}</td><td class="n">${r.m}</td><td class="n"${r.a < 0 ? ' style="color:#cf5540"' : ''}>${f(r.a)}</td><td class="n"${r.b < 0 ? ' style="color:#cf5540"' : ''}>${f(r.b)}</td>${M.planDiffers ? `<td class="n"${r.c < 0 ? ' style="color:#cf5540"' : ''}><b>${f(r.c)}</b></td>` : ''}</tr>`).join('')}</tbody></table></div>
-      <p class="small">${V.sav0 ? '' : 'Add a "Savings" row to the Settings tab of the Sheet (money in the bank now). '}${V.big ? '' : 'Add a "Big cost" row to Settings to plan for one, for example: Genesee Road entrance roof, $25,000, 2030. '}Yearly costs are kept at the ${esc(M.spendYear)} level. ${M.planDiffers ? '' : 'Move the sliders under "Play with the numbers" (dues too) to add a "with your plan" column. '}A guide, not a forecast.</p>`; })()}`) : ''}
 
   ${M.fin ? (() => { const F = M.fin, L = F.L, Pv = F.Pv, YS = F.years.slice(-3), mx = Math.max(1, ...F.years.slice(-5).flatMap(y => [y.inc, y.exp])), last = F.ahead[F.ahead.length - 1];
     const red = v => v < 0 ? ' style="color:var(--no)"' : '', lo = v => v < 0 ? `${money(-v)} short` : money(v), dPct = (a, b) => b ? `${a >= b ? '+' : '-'}${Math.round(100 * Math.abs(a - b) / b)}%` : '';
     const seg = (k, v, t) => v > 0 ? `<span class="${k}" style="width:${100 * v / mx}%" title="${esc(t)}: ${money(v)}"></span>` : '';
-    return sec('trends', 'Money trends', finHead(F), `
-    ${F.over > 0 ? `<div class="mt-warn"><b>Why ${esc(L.y)} went over</b><p>${esc(finWhy(F))}</p></div>` : `<p class="lead">${esc(finWhy(F)) || `Income covered spending in ${esc(L.y)}.`}</p>`}
+    return sec('trends', 'Money', finHead(F), `
+    ${F.over > 0 ? `<div class="mt-warn"><b>Why ${esc(L.y)} went over</b><p>${esc(finWhy(F))}</p></div>` : `<p class="lead">${g ? `Dues and other income ${g.ok ? `cover the regular yearly costs with ${money(g.left)} to spare` : `fall ${money(g.gap)} short of the regular yearly costs`}${L.one + L.save ? `; one-off costs and savings took ${money(L.one + L.save)}` : ''}. ` : ''}${esc(finWhy(F)) || `Income covered spending in ${esc(L.y)}.`}</p>`}
     <div class="res mt4">
       <div><b>${money(L.reg)}</b><span>regular yearly costs in ${esc(L.y)}</span>${Pv && Pv.reg ? `<em>${dPct(L.reg, Pv.reg)} vs ${esc(Pv.y)}</em>` : ''}</div>
       <div><b>${money(L.one)}</b><span>one-off costs in ${esc(L.y)}</span><em>${L.ones.length ? `${plural(L.ones.length, 'item')}, not expected every year` : 'none this year'}</em></div>
@@ -415,10 +512,23 @@ function render(el, ctx, st) {
         <p class="small">One-off costs are things like a storm or an emergency repair: the words in the record (storm, repair, replaced, emergency) mark them, unless the same cost shows up every year. Write "one-off" in the Type column to mark others.</p></div>
     </div>
     <h4 class="mt">The next ${F.ahead.length} years, if ${esc(rateTxt(F))}</h4>
-    <p class="lead">Regular costs would be about <b>${money(last.cost)}</b> by ${esc(last.y)}. At today's pace, dues would bring ${money(last.dues)} that year, ${last.left >= 0 ? `leaving ${money(last.left)}` : `<b>${money(-last.left)} short</b>`}. ${F.firstShort ? `Dues stop covering regular costs in <b>${esc(F.firstShort.y)}</b>.` : 'Dues keep covering regular costs every year.'}</p>
+    <p class="lead">Regular costs would be about <b>${money(last.cost)}</b> by ${esc(last.y)}. At today's pace, dues would bring ${money(last.dues)} that year, ${last.left >= 0 ? `leaving ${money(last.left)}` : `<b>${money(-last.left)} short</b>`}. ${F.firstShort ? (g && !g.ok ? 'Dues already fall short of regular costs, and the gap grows each year.' : `Dues stop covering regular costs in <b>${esc(F.firstShort.y)}</b>.`) : 'Dues keep covering regular costs every year.'}</p>
     <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Regular costs</th><th class="n">Members at today's pace</th><th class="n">Their dues</th><th class="n">Left over</th><th class="n">Members needed</th><th class="n">Dues per member needed</th></tr></thead><tbody>
       ${F.ahead.map(a => `<tr><td>${esc(a.y)}</td><td class="n">${money(a.cost)}</td><td class="n">${a.m}</td><td class="n">${money(a.dues)}</td><td class="n"${red(a.left)}>${lo(a.left)}</td><td class="n">${a.need}</td><td class="n">${money(a.per)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="small">"Their dues" and "Members needed" use ${money(F.avgR)} a member, what members paid on average in ${esc(L.y)}${F.other ? `, counting ${money(F.other)} a year of other income` : ''}. One-off costs and money put into savings are left out, because they do not come every year: keep savings for surprises${L.one ? ` (${esc(L.y)} had ${money(L.one)} of them)` : ''}. ${esc(finHonest(F))} A guide, not a forecast.</p>`); })() : ''}
+    <p class="small">"Their dues" and "Members needed" use ${money(F.avgR)} a member, what members paid on average in ${esc(Y)} on the dues list (the same figure everywhere on this page)${F.other ? `, counting ${money(F.other)} a year of other income` : ''}. One-off costs and money put into savings are left out, because they do not come every year: keep savings for surprises${L.one ? ` (${esc(L.y)} had ${money(L.one)} of them)` : ''}. ${esc(finHonest(F))} A guide, not a forecast.</p>`); })() : ''}
+
+  ${M.budget.length ? sec('budget', M.fin ? 'Savings' : 'Money', M.fin ? (M.save.big ? bigHead(M.save) : `Savings over the next ${M.save.rows.length} years`) : tBudget, `
+    ${M.fin ? '' : `<p class="lead">${esc(M.spendYear)} ${M.spendWhat} were ${money(M.spend)}${M.otherInc ? `, with ${money(M.otherInc)} of other income` : ''}. At ${money(M.avgPlan)} average dues that takes <b>${M.breakEven} paying members</b>; there are ${tot}.</p>
+    <div class="cols2 money"><div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Income</th><th class="n">of which dues</th><th class="n">Spending</th><th class="n">Left over</th></tr></thead><tbody>
+    ${M.budget.map(b => `<tr><td>${esc(b.y)}</td><td class="n">${money(b.inc)}</td><td class="n">${money(b.dues)}</td><td class="n">${money(b.exp)}</td><td class="n">${money(b.inc - b.exp)}</td></tr>`).join('')}</tbody></table></div>
+    <div>${M.topCosts.length ? `<h4>Biggest costs in ${esc(M.spendYear)}</h4>${bars(M.topCosts.map(([l, v]) => ({ l, v, t: money(v) })))}` : ''}</div></div>`}
+    ${(() => { const V = M.save, f = v => v < 0 ? `${money(-v)} short` : money(v), mx = Math.max(1, V.sav0, ...V.rows.flatMap(r => [r.a, r.b]));
+      return `${M.fin ? '' : '<h4>Can dues keep up?</h4>'}
+      <p class="lead">Each year adds what dues and other income leave after the ${esc(M.spendWhat)} (or takes away what they miss by).${V.big ? ` ${V.bigs.length > 1 ? 'Planned repairs' : 'Planned repair'}: ${esc(bigList(V))}.${M.fin ? '' : V.atBig.a >= 0 ? ` At today's pace, savings would cover ${V.bigs.length > 1 ? 'them' : 'it'}.` : ` At today's pace, savings would be <b>${money(-V.atBig.a)} short</b>${V.bigs.length > 1 ? ` in ${V.atBig.y}` : ''}.`}${V.atBig.a < 0 && V.moreM ? ` About ${V.moreM} more members would close that gap in time.` : ''}` : ''}${V.later.length ? ` Not counted yet, more than 15 years out: ${esc(V.later.map(x => `${x.name} ${money(x.amt)} in ${x.y}`).join(', '))}.` : ''}</p>
+      <div class="tw"><table class="t"><thead><tr><th>Year</th><th class="n">Members at today's pace</th><th class="n">Savings at today's pace</th><th class="n">Savings if half the homes (${V.half2}) joined</th>${M.planDiffers ? '<th class="n">Savings with your plan</th>' : ''}</tr></thead><tbody>
+      <tr><td>${esc(Y)} <span class="small">now</span></td><td class="n">${tot}</td><td class="n">${V.sav0 ? money(V.sav0) : 'not given'}</td><td class="n"></td>${M.planDiffers ? '<td class="n"></td>' : ''}</tr>
+      ${V.rows.map(r => `<tr><td>${r.y}${r.hit ? ` <b class="small">${esc(r.hits.map(x => x.name).join(', '))}, ${money(r.cost)}</b>` : ''}</td><td class="n">${r.m}</td><td class="n"${r.a < 0 ? ' style="color:#cf5540"' : ''}>${f(r.a)}</td><td class="n"${r.b < 0 ? ' style="color:#cf5540"' : ''}>${f(r.b)}</td>${M.planDiffers ? `<td class="n"${r.c < 0 ? ' style="color:#cf5540"' : ''}><b>${f(r.c)}</b></td>` : ''}</tr>`).join('')}</tbody></table></div>
+      <p class="small">${V.sav0 ? `Savings now: ${money(V.sav0)}, ${esc(V.savFrom)}. ` : 'Type the money in the bank now under "Type in the money" below. '}${V.big ? '' : 'Add a planned repair there too, for example: Brick wall, $30,000, 2030. '}Planned repairs are not counted as spending.${M.fin && M.fin.rate ? `Regular costs grow ${Math.round(M.fin.rate * 1000) / 10}% a year, as under "Money".` : `Yearly costs are kept at the ${esc(M.spendYear)} level.`} ${M.planDiffers ? '' : 'Move the sliders under "Play with the numbers" (dues too) to add a "with your plan" column. '}A guide, not a forecast.</p>`; })()}`) : ''}
 
   ${M.events.length ? sec('events', 'Mailings and events', `${plural(M.events.length, 'letter or event', 'letters and events')} on record`, `
     <div class="tw"><table class="t"><thead><tr><th>Date</th><th>What</th><th>Type</th><th>Sent to</th><th class="n">How many</th><th class="n">Cost</th></tr></thead><tbody>
@@ -433,20 +543,24 @@ function render(el, ctx, st) {
       <div class="lapsed"><h4 class="mt">Lapsed in ${esc(Y)} (${M.lapsed.length})</h4>${list(M.lapsed, true)}</div>`)}
 
   ${sec('plan', 'Growth plan', M.plan.length ? `${M.plan[0].t}: the biggest single move` : 'The moves likely to add the most members', `
-    <p class="lead">The moves likely to add the most members, biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.</p>
+    <p class="lead">${g ? (g.gap ? (t => `Dues are <b>${money(g.gap)} a year short</b> of the ${esc(M.spendWhat)}: about ${g.more} more members${g.all ? `, more than the ${H - tot} homes not yet members, so dues have to rise too` : ''}. Each move shows how much of that gap it closes; together they add about ${t} members, ${t >= g.more ? 'enough to close it' : `about ${pct(Math.min(t, g.more), g.more)} of what is needed`}. `)(M.plan.reduce((a, p) => a + p.m, 0))
+      : `Dues already cover the ${esc(M.spendWhat)}, so these moves build a cushion for rising costs. `) : ''}The moves likely to add the most members, biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.</p>
     <div class="plan">${M.plan.map((p, i) => `<div class="pl"><span class="pn">${i + 1}</span><div><b class="pl-t">${esc(p.t)}</b><p>${esc(cap(p.who))}. ${esc(p.how)}</p>
       ${ctx.openMail && p.key ? `<button class="link" data-mail="${esc(p.key)}">Open "${esc(p.grp)}" in Mailings</button>` : `<span class="small">Mailings group: ${esc(p.grp)}</span>`}</div>
-      <div class="pl-gain"><b>+${p.m}</b><span class="pl-u">members</span><span class="pl-d">+${money(p.d)} a year</span><span class="pl-bar"><i style="width:${100 * p.m / nPlanMax}%"></i></span><span>${esc(p.if)}</span></div></div>`).join('')}
+      <div class="pl-gain"><b>+${p.m}</b><span class="pl-u">members</span><span class="pl-d">+${money(p.d)} a year</span>${p.share != null ? `<span class="pl-gap">closes ${pct(p.share, 1)} of the gap</span>` : ''}<span class="pl-bar"><i style="width:${100 * (p.share != null ? p.share : p.m / nPlanMax)}%"></i></span><span>${esc(p.if)}</span></div></div>`).join('')}
       <div class="pl"><span class="pn">$</span><div><b class="pl-t">Raise the usual dues</b><p>Raising the usual payment by ${money(M.duesUp.add)} adds about ${money(M.duesUp.d)} a year if every member stays. Some may not, so try it under "Play with the numbers" first.</p></div>
-      <div class="pl-gain"><b>+${money(M.duesUp.d)}</b><span class="pl-u">a year</span><span>if every member stays</span></div></div></div>`)}
+      <div class="pl-gain"><b>+${money(M.duesUp.d)}</b><span class="pl-u">a year</span>${M.duesUp.share != null ? `<span class="pl-gap">closes ${pct(M.duesUp.share, 1)} of the gap</span>` : ''}<span>if every member stays</span></div></div></div>`)}
 
   ${sec('play', 'Play with the numbers', tPlay, `
     <p class="lead">Move a slider to try out a plan. The chart, the numbers and the PDF all follow your settings. Grey is today's pace; gold is your plan.</p>
     <div class="play">
-      <div class="res">
+      <div class="res${g ? ' r2' : ''}">
         <div><b>${lastP.m}</b><span>members in ${lastP.y} with your plan</span><em>${sgn(lastP.m - last0.m) || '0'} vs today's pace</em></div>
         <div><b>${money(lastP.d)}</b><span>dues in ${lastP.y}</span><em>${chg(lastP.d, last0.d)} vs today's pace</em></div>
         <div><b>${M.steady}</b><span>where membership levels off</span><em>${pct(M.steady, H)} of all ${H} homes</em></div>
+        ${g ? (() => { const fP = M.projMoney.find(q => q.left < 0), f0 = M.paceMoney.find(q => q.left < 0), pace = f0 ? `today's pace: short from ${f0.y}` : "today's pace covers them too";
+          return fP ? `<div class="short"><b>Short in ${fP.y}</b><span>your plan's dues fall ${money(-fP.left)} short of the ${esc(M.spendWhat)} that year</span><em>${pace}</em></div>`
+            : `<div><b>Covers costs</b><span>your plan's dues cover the ${esc(M.spendWhat)} every year to ${lastP.y}</span><em>${pace}</em></div>`; })() : ''}
       </div>
       <div class="knobs"><fieldset><legend>Keep the members you have</legend>
         ${sl('r', KNOBS.r, 50, 98, 1, Math.round(M.useR * 100), fmtP, `Today: ${today.r}%`)}
@@ -458,19 +572,22 @@ function render(el, ctx, st) {
       <fieldset><legend>Dues</legend>
         ${sl('base', KNOBS.base, 40, 200, 5, M.useBase, fmtD, `Today: ${money(today.base)}. Members who pay more keep paying it.`)}
         ${sl('loss', KNOBS.loss, 0, 50, 5, Math.round((st.loss ?? 0) * 100), fmtP, 'Counts only when dues go up, in the first year. Nobody knows this number: try a few.')}
-        ${M.save ? `<p class="small sl-money">${M.save.big ? `${esc(M.save.big.name)} in ${M.save.big.y}: savings would be <b>${(r => r.c < 0 ? money(-r.c) + ' short' : money(r.c) + ' left')(M.save.rows.find(q => q.hit))}</b> with your plan (today's pace: ${(r => r.a < 0 ? money(-r.a) + ' short' : money(r.a) + ' left')(M.save.atBig)}).` : `Savings after ${M.save.rows.length} years with your plan: <b>${money(M.save.rows[M.save.rows.length - 1].c)}</b>.`} See "Money".</p>` : ''}</fieldset>
+        ${M.save ? `<p class="small sl-money">${M.save.big ? `${M.save.bigs.length > 1 ? `Planned repairs, ${M.save.atBig.y}` : `${esc(M.save.bigs[0].name)} in ${M.save.bigs[0].y}`}: savings would be <b>${(r => r.c < 0 ? money(-r.c) + ' short' : money(r.c) + ' left')(M.save.atBig)}</b> with your plan (today's pace: ${(r => r.a < 0 ? money(-r.a) + ' short' : money(r.a) + ' left')(M.save.atBig)}).` : `Savings after ${M.save.rows.length} years with your plan: <b>${money(M.save.rows[M.save.rows.length - 1].c)}</b>.`} See "Money".</p>` : ''}</fieldset>
       <button type="button" id="bdReset"${M.planDiffers || M.useT !== M.turnover ? '' : ' disabled'}>Back to today's pace</button>
     </div><div class="pchart">
-      <h4>Members each year (a full bar is all ${H} homes)</h4>${legend([['k-pace', "Today's pace"], ['k-plan', 'Your plan']])}
-      <div class="proj">${[{ y: Y, m: tot, d: S.dY.Total, now: 1 }, ...M.proj.map((p, i) => ({ ...p, b: M.base0[i] }))].map(p => `<div class="pr"><span class="py">${esc(p.y)}${p.now ? ' <span class="small">now</span>' : ''}</span>
-        <div class="pb">${p.now ? `<span class="k-mem" style="width:${100 * p.m / H}%"></span>` : `<span class="k-pace" style="width:${100 * p.b.m / H}%"></span><span class="k-plan" style="width:${100 * p.m / H}%"></span>`}</div>
-        <span class="pv"><b>${p.m}</b> · ${money(p.d)}${p.now ? '' : `<span>today's pace ${p.b.m}</span>`}</span></div>`).join('')}</div>
-      ${M.budget.length ? `<p class="small"><b>Budget check:</b> ${esc(M.spendYear)} spending was ${money(M.spend)}${M.otherInc ? ` with ${money(M.otherInc)} of other income` : ''}. At ${money(M.avgPlan)} average dues that takes ${M.breakEven} paying members; your plan reaches ${M.proj[0].m} next year (${M.proj[0].m >= M.breakEven ? 'covered, ' + money(M.proj[0].d + M.otherInc - M.spend) + ' left over' : money(M.spend - M.otherInc - M.proj[0].d) + ' short'}).</p>` : '<p class="small">Add the HOA record under "Add more information" to see whether dues cover spending.</p>'}
+      <h4>Members each year (a full bar is all ${H} homes)</h4>${legend([['k-pace', "Today's pace"], ['k-plan', 'Your plan'], ...(g ? [['k-need', 'Members needed to cover costs']] : [])])}
+      <div class="proj">${[{ y: Y, m: tot, d: S.dY.Total, now: 1, $: g && { need: g.need, left: g.left } }, ...M.proj.map((p, i) => ({ ...p, b: M.base0[i], $: g && M.projMoney[i] }))].map(p => `<div class="pr"><span class="py">${esc(p.y)}${p.now ? ' <span class="small">now</span>' : ''}</span>
+        <div class="pb">${p.$ ? `<i class="need" style="left:${Math.min(100, 100 * p.$.need / H)}%" title="${p.$.need} members needed to cover costs"></i>` : ''}${p.now ? `<span class="k-mem" style="width:${100 * p.m / H}%"></span>` : `<span class="k-pace" style="width:${100 * p.b.m / H}%"></span><span class="k-plan" style="width:${100 * p.m / H}%"></span>`}</div>
+        <span class="pv"><b>${p.m}</b> · ${money(p.d)}${p.now ? '' : `<span>today's pace ${p.b.m}</span>`}${p.$ ? `<span>${gNeg(p.$.left)}</span>` : ''}</span></div>`).join('')}</div>
+      ${g ? `<p class="small">Each year compares the plan's dues with the ${esc(M.spendWhat)}${M.fin && M.fin.rate ? `, which grow ${Math.round(M.fin.rate * 1000) / 10}% a year as under "Money"` : ''}${g.other ? `, counting ${money(g.other)} of other income` : ''}. The mark on each bar is the members needed that year.</p>` : '<p class="small">Add the HOA record under "Add more information" to see whether dues cover spending.</p>'}
       <p class="small">Projections start from the change between ${esc(P || 'last year')} and ${esc(Y)} and assume people keep paying what they paid. Treat them as a guide, not a forecast.</p>
     </div></div>`, 'bd-play')}
 
   ${sec('dues', 'Dues', `${M.extraN} members paid more than ${money(M.base)}, adding ${money(M.extra)}`, `
-    <p class="lead">${money(M.base)} is the usual payment. ${M.extraN} members (${pct(M.extraN, tot)}) paid more, which is ${pct(M.extra, S.dY.Total)} of all dues.</p>
+    <p class="lead">${money(M.base)} is the usual payment. ${M.extraN} members (${pct(M.extraN, tot)}) paid more, which is ${pct(M.extra, S.dY.Total)} of all dues.${g && g.ok ? ` At ${money(M.base)}, today's ${tot} members cover the ${esc(M.spendWhat)}, with ${money(g.left)} to spare.` : ''}</p>
+    ${g && !g.ok ? `<h4>${g.all ? 'Closing' : 'Two ways to close'} the ${money(g.gap)} gap</h4><div class="res r2 gap2">
+      ${g.duesNeed ? `<div><b>${money(g.duesNeed)}</b><span>usual dues that would cover the ${esc(M.spendWhat)} with today's ${tot} members</span><em>now ${money(M.base)}, if every member stays</em></div>` : ''}
+      <div><b>+${g.more}</b><span>${g.duesNeed ? 'or this many more members' : 'more members'} at today's ${money(M.base)} dues</span><em>${g.all ? `more than all ${H} homes, so not enough alone` : `${g.need} needed, you have ${tot}`}</em></div></div>` : ''}
     <div class="cols2"><div><h4>What members paid in ${esc(Y)}</h4>${bars(M.amounts.map(a => ({ l: money(a.v), v: a.c, t: plural(a.c, 'member'), hi: a.v > M.base })))}
       ${legend([['k-mem', 'The usual payment or less'], ['k-plan', 'Paid more']])}</div>
     <div><h4>If the usual payment were higher</h4><div class="tw"><table class="t"><thead><tr><th>Usual payment</th><th class="n">Dues, same members</th><th class="n">Change</th></tr></thead><tbody>
@@ -512,7 +629,8 @@ function render(el, ctx, st) {
         <p><span class="ftag">.xlsx</span><span class="ftag">.xls</span><span class="ftag">.csv</span></p>
         ${status(rec.length > 0, rec.length ? `Added: ${plural(rec.length, 'row')}, ${M.budget.length ? `money for ${M.budget.map(b => b.y).join(', ')}` : 'no money rows'}, ${plural(M.events.length, 'letter or event', 'letters or events')}` : 'Not added yet')}
         <div class="up-acts">${upBtn('record', rec.length ? 'Upload a new record' : 'Upload HOA record', '.xlsx,.xls,.xlsm,.csv')} <button class="link" data-tpl="record">Get a blank template</button>${rec.length ? ` <button class="link" data-clear="record">Remove</button>` : ''}</div></div>
-    </div>`)}`;
+    </div>
+    ${moneyCard(rec, st, !!ctx.addMoney)}`)}`;
   const keepScroll = f => { const y = el.scrollTop; f(); el.scrollTop = y; };
   el.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => ctx.pdf(b.dataset.pdf));
   el.querySelector('#bdYear').onchange = e => { st.Y = e.target.value; ['r', 'n', 'wb', 't', 'nj', 'base', 'loss'].forEach(k => st[k] = undefined); render(el, ctx, st); };
@@ -539,6 +657,18 @@ function render(el, ctx, st) {
   el.querySelectorAll('[data-up]').forEach(i => i.onchange = () => { const f = i.files[0]; i.value = ''; if (f && ctx.upload) ctx.upload(i.dataset.up, f); });
   el.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => ctx.template && ctx.template(b.dataset.tpl));
   el.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => ctx.clearExtra && ctx.clearExtra(b.dataset.clear));
+  // Type in the money
+  const mf = el.querySelector('[data-money]');
+  if (mf) { const F = mf.elements, msg = el.querySelector('.mny-msg'), hint = el.querySelector('.mny-hint');
+    F.kind.onchange = () => { const k = F.kind.value, y = +F.year.value, ny = nowYear(); st.mKind = k;
+      if (k === 'plan' && y <= ny) F.year.value = ny + 4; else if (k !== 'plan' && y > ny) F.year.value = ny;
+      F.what.placeholder = 'e.g. ' + MONEY_EX[k]; hint.textContent = MONEY_HINT[k]; msg.textContent = ''; };
+    mf.onsubmit = ev => { ev.preventDefault(); const v = checkMoney(F.kind.value, F.year.value, F.what.value, F.amt.value);
+      if (v.err) { msg.textContent = v.err; msg.classList.add('bad'); F[v.field].focus(); return; }
+      st.mKind = v.kind; st.mYear = v.year; st.mMsg = { t: `Added: ${v.year}, ${v.label}, ${v.item}, ${money(v.amt)}.` }; st.mFocus = true;
+      ctx.addMoney(v); };
+    if (st.mFocus) { st.mFocus = false; F.what.focus({ preventScroll: true }); } }
+  el.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => ctx.dropMoney && ctx.dropMoney(rec[+b.dataset.mdel]));
   return M;
 }
 
@@ -601,6 +731,9 @@ function deck(doc, M, maps, opt = {}) {
   const noA = r => ONE() ? r.filter((_, i) => i !== 1) : r, noCT = r => ONE() ? [r[0], r[3]] : r;  // drop the Area column / the City and Township columns
   const dM = P ? tot - S.mP.Total : 0;
   const lastP = M.proj[M.proj.length - 1], last0 = M.base0[M.base0.length - 1];
+  // the one goal: members needed to cover the regular yearly costs. The public report says it in members only, never in dollars.
+  const g = M.goal, gP = g && !g.all ? g : null, gPub = gP ? (g.ok ? `It takes about ${g.need} member households to cover the neighborhood's yearly upkeep, and we have ${tot}. Thank you!` : `It takes about ${g.need} member households to cover the neighborhood's yearly upkeep; we have ${tot}, so ${g.more} more would do it.`) : '';
+  const gBoard = g ? (g.ok ? `${g.need} paying members cover the ${M.spendWhat}; there are ${tot}, ${tot - g.need} to spare.` : g.all ? `It takes ${g.need} members to cover the ${M.spendWhat}, more than all ${H} homes: dues have to go up too.` : `${g.more} more members would cover the ${M.spendWhat}: it takes ${g.need}, and there are ${tot}.`) : '';
 
   // 1 Title
   n++; doc.setFillColor(C.black); doc.rect(0, 0, PW, PH, 'F'); doc.setFillColor(C.gold); doc.rect(0, 0, PW, 8, 'F');
@@ -610,15 +743,15 @@ function deck(doc, M, maps, opt = {}) {
   T((window.PLACE || {}).sub || '', PM, 188, { s: 15, c: '#e5e7eb' });
   T(`${tot} of ${H} households paid for ${Y} (${pct(tot, H)}). Prepared ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.`, PM, 210, { s: 12, c: '#9aa5b1' });
   { const ks = [{ v: tot, l: `members in ${Y}`, d: P ? `${sgn(dM) || '0'} vs ${P}` : '' }, { v: P ? pct(S.both.Total, S.mP.Total) : '-', l: `of ${P || 'last year'}'s members renewed`, d: P ? `${S.both.Total} of ${S.mP.Total}` : '' },
-      pub ? { v: pct(tot, H), l: 'of households are members', d: `${tot} of ${H}` } // the public report has no money in it
+      pub ? (gP ? { v: g.need, l: 'member households cover the yearly upkeep', d: g.ok ? `we have ${tot}: covered` : `we have ${tot}: ${g.more} to go` } : { v: pct(tot, H), l: 'of households are members', d: `${tot} of ${H}` }) // the public report has no money in it
         : { v: money(S.dY.Total), l: 'dues collected', d: P ? `${S.dY.Total >= S.dP.Total ? '+' : '-'}${money(Math.abs(S.dY.Total - S.dP.Total))} vs ${P}` : '' },
-      pub ? { v: H - tot, l: 'neighbors not yet members', d: 'every one is welcome to join' } : { v: H - tot, l: 'households not yet members', d: P ? `${M.lapsed.length} of them paid in ${P}` : '' }];
-    const g = 14, w = (PCW - g * 3) / 4;
-    ks.forEach((k, i) => { const x = PM + i * (w + g); doc.setFillColor('#1a1a1a'); doc.roundedRect(x, 262, w, 112, 10, 10, 'F'); doc.setFillColor(C.gold); doc.rect(x + 16, 262, 28, 3, 'F');
-      T(k.v, x + 16, 310, { s: 34, b: 1, c: '#ffffff' }); T(k.l, x + 16, 334, { s: 10.5, c: '#cbd5dc', w: w - 28 }); if (k.d) T(k.d, x + 16, 358, { s: 10, b: 1, c: C.goldHi }); }); }
+      pub ? { v: H - tot, l: 'neighbors not yet members', d: 'every one is welcome to join' } : g ? { v: g.need, l: `members needed to cover ${M.spendWhat}`, d: g.ok ? `there are ${tot}: covered` : g.all ? `more than all ${H} homes` : `there are ${tot}: ${g.more} short` } : { v: H - tot, l: 'households not yet members', d: P ? `${M.lapsed.length} of them paid in ${P}` : '' }];
+    const gp = 14, w = (PCW - gp * 3) / 4;
+    ks.forEach((k, i) => { const x = PM + i * (w + gp); doc.setFillColor('#1a1a1a'); doc.roundedRect(x, 262, w, 112, 10, 10, 'F'); doc.setFillColor(C.gold); doc.rect(x + 16, 262, 28, 3, 'F');
+      T(k.v, x + 16, 310, { s: 34, b: 1, c: '#ffffff' }); T(k.l, x + 16, 334, { s: 10.5, c: '#cbd5dc', w: w - 28 }); if (k.d) T(k.d, x + 16, 358 + (wrap(k.l, w - 28, 10.5).length > 1 ? 9 : 0), { s: 10, b: 1, c: C.goldHi }); }); }
   { const showYears = M.hist.length > 2 || (!pub && M.budget.length) || M.events.length;
     const tr = M.hist.length >= 2 ? ['Membership trends'] : [];
-    const parts = pub ? ['The map', 'Members', ...(showYears ? ['Over the years'] : []), ...tr, 'Where membership is heading', 'Streets', 'Help your neighbors join']
+    const parts = pub ? ['The map', 'Members', ...(M.hist.length >= 2 ? ['Over the years'] : [...(showYears ? ['Over the years'] : []), 'Where membership is heading']), 'Streets', 'Help your neighbors join']
       : ['What to do next', 'Members', ...tr, ...(M.fin ? ['Money trends and the next years'] : []), 'Where growth can come from', 'Growth plan', 'Where membership is heading', 'Dues', 'What predicts joining', 'Streets, follow-up and owners'];
     T('INSIDE', PM, 430, { s: 9, b: 1, c: C.goldHi }); const cw = PCW / 4;
     parts.forEach((p, i) => { const x = PM + (i % 4) * cw, yy = 456 + Math.floor(i / 4) * 26; T(String(i + 1).padStart(2, '0'), x, yy, { s: 10, b: 1, c: C.goldHi }); T(p, x + 22, yy, { s: 10.5, c: '#e5e7eb', w: cw - 30 }); }); }
@@ -634,10 +767,6 @@ function deck(doc, M, maps, opt = {}) {
     if (pub) { T('Each street is shaded by its share of members:', lx, ly + 4, { s: 10.5, c: C.text, w: lw2 }); ly += 20; SHADES.forEach(([c, l]) => { doc.setFillColor(c); doc.roundedRect(lx, ly, 14, 14, 3, 3, 'F'); T(l, lx + 22, ly + 11, { s: 11.5 }); ly += 24; }); }
     else [[C.green, `Paid for ${Y}`, tot], [C.red, `Not paid for ${Y}`, H - tot]].forEach(([c, l, v]) => { doc.setFillColor(c); doc.roundedRect(lx, ly, 14, 14, 3, 3, 'F'); T(l, lx + 22, ly + 11, { s: 11.5 }); T(v, lx + lw2, ly + 11, { s: 13, b: 1, a: 'right' }); ly += 26; });
     if (!ONE()) { doc.setDrawColor(C.ink); doc.setLineWidth(1.5); doc.setLineDashPattern([5, 3], 0); doc.line(lx, ly + 7, lx + 14, ly + 7); doc.setLineDashPattern([], 0); T('City / Township line', lx + 22, ly + 11, { s: 11.5 }); ly += 44; } else ly += 18;
-    H4('Share of households that are members', lx, ly, lw2); ly += 16;
-    ly = brows(lx, ly, lw2, AR.map(([l, a]) => ({ l, v: S.mY[a] / (S.hh[a] || 1), t: `${pct(S.mY[a], S.hh[a])}`, hi: a === 'Total' })), { max: 1, lw: 62, vw: 34, gap: 24 });
-    if (P) { ly += 20; H4(`Since ${P}`, lx, ly, lw2); ly += 18;
-      [[`Renewed from ${P}`, S.both.Total], [`New in ${Y}`, S.nw.Total], [`Paid ${P}, not yet ${Y}`, M.lapsed.length]].forEach(([l, v]) => { T(l, lx, ly, { s: 10.5, c: C.text }); T(v, lx + lw2, ly, { s: 11, b: 1, a: 'right' }); doc.setDrawColor(C.line); doc.setLineWidth(0.6); doc.line(lx, ly + 6, lx + lw2, ly + 6); ly += 20; }); }
     T((window.PLACE || {}).credits || '', lx, y + ih - 14, { s: 8, c: C.mute, w: lw2 }); }
 
   // 3 Actions: the text size shrinks until every step fits (board only)
@@ -651,13 +780,15 @@ function deck(doc, M, maps, opt = {}) {
 
   // 4 Members: the table, the shares, and how last year became this year
   slide('Members', P ? (dM ? `${tot} members, ${dM > 0 ? 'up' : 'down'} ${Math.abs(dM)} from ${P}` : `${tot} members, the same as ${P}`) : `${tot} members in ${Y}`,
-    P ? `${pct(S.both.Total, S.mP.Total)} of ${P}'s members renewed and ${S.nw.Total} households joined for the first time. ${S.lapsed.Total} from ${P} have not renewed yet.` : '');
+    [P ? `${pct(S.both.Total, S.mP.Total)} of ${P}'s members renewed and ${S.nw.Total} households joined for the first time. ${S.lapsed.Total} from ${P} have not renewed yet.` : '', pub ? gPub : gBoard].filter(Boolean).join(' '));
   { const top = y, rowsT = [['Households on the list', S.hh.City, S.hh.Township, H]];
     if (P) rowsT.push([`${P} members`, S.mP.City, S.mP.Township, S.mP.Total], ['Did not renew', '-' + S.lapsed.City, '-' + S.lapsed.Township, '-' + S.lapsed.Total], [`New in ${Y}`, '+' + S.nw.City, '+' + S.nw.Township, '+' + S.nw.Total]);
-    rowsT.push([`${Y} members`, S.mY.City, S.mY.Township, tot], ['Share of households', pct(S.mY.City, S.hh.City), pct(S.mY.Township, S.hh.Township), pct(tot, H)]);
-    const tEnd = table(noCT(['', 'CITY', 'TOWNSHIP', 'TOTAL']), rowsT.map(noCT), { w: half, y: top - 8, bold: [rowsT.length - 2] });
+    rowsT.push([`${Y} members`, S.mY.City, S.mY.Township, tot]);
+    const tEnd = table(noCT(['', 'CITY', 'TOWNSHIP', 'TOTAL']), rowsT.map(noCT), { w: half, y: top - 8, bold: [rowsT.length - 1] });
     H4('Share of households that are members', rx, top, half);
     let r = brows(rx, top + 12, half, AR.map(([l, a]) => ({ l, v: S.mY[a] / (S.hh[a] || 1), t: `${pct(S.mY[a], S.hh[a])} (${S.mY[a]} of ${S.hh[a]})`, hi: a === 'Total' })), { max: 1, lw: 70, vw: 96 });
+    if (pub ? gP : g) { const bw = half - 70 - 96 - 10, gx = rx + 70 + bw * Math.min(1, g.need / (H || 1)), gy = r - 22; doc.setFillColor('#ffffff'); doc.rect(gx - 2.4, gy - 3, 4.8, 18, 'F'); doc.setFillColor(C.ink); doc.rect(gx - 1.2, gy - 3, 2.4, 18, 'F');
+      T(`${g.need} needed`, Math.min(gx, rx + 70 + bw - 2), gy + 23, { s: 7.5, b: 1, c: C.ink, a: g.need / (H || 1) > 0.8 ? 'right' : 'center' }); r += 6; }
     if (P) { H4('Renewal rate', rx, r + 14, half); r = brows(rx, r + 26, half, AR.map(([l, a]) => ({ l, v: S.both[a] / (S.mP[a] || 1), t: `${pct(S.both[a], S.mP[a])} (${S.both[a]} of ${S.mP[a]})`, hi: a === 'Total' })), { max: 1, lw: 70, vw: 96 }); }
     if (P) { y = Math.max(tEnd, r) + 30; H4(`How ${P} became ${Y}, by household`, PM, y); leg([[C.ink, 'Paid both years'], [C.gold, `New in ${Y}`], [C.red, `Paid ${P}, not ${Y}`], [C.bar, 'Neither year']], PM + 250, y);
       y += 14; const rh = Math.min(40, (BOT - y) / 3);
@@ -666,7 +797,7 @@ function deck(doc, M, maps, opt = {}) {
 
   // 5 Over the years, money, mailings (only with more than two years, a budget or a record of mailings). The public report shows no money.
   const bud = pub ? [] : M.budget;
-  if (M.hist.length > 2 || bud.length || M.events.length) {
+  if ((M.hist.length > 2 || bud.length || M.events.length) && !(M.hist.length >= 2 && (pub || M.fin || !bud.length))) {
     const h0 = M.hist[0];
     slide('Over the years', M.hist.length > 1 ? `From ${h0.m} members in ${h0.y} to ${tot} in ${Y}` : pub ? 'Members and events' : 'Money in and out',
       bud.length ? (M.breakEven > tot ? `Dues do not cover ${M.spendYear} spending yet: it takes about ${M.breakEven} paying members, and there are ${tot}.` : `Dues cover ${M.spendYear} spending: about ${M.breakEven} paying members are enough, and there are ${tot}.`) : '');
@@ -683,43 +814,17 @@ function deck(doc, M, maps, opt = {}) {
     } else histTbl(PM + lw3 + 32, top - 8, PCW - lw3 - 32);
   }
 
-  // 5b Can dues keep up? Savings year by year at today's pace and if half the homes joined, with one big cost (Settings: Savings, Big cost)
-  if (M.budget.length && !pub) {
-    const { sav0, big, rows: rows0, nowLeft, atBig, moreM, half2, spend, other } = M.save, usePlan = !pub && M.planDiffers;
-    const rows = usePlan ? rows0.map(r => ({ ...r, b: r.c })) : rows0;
-    slide(pub ? 'Money' : 'Can dues keep up?', nowLeft >= 0 ? `Dues cover the yearly costs, with ${money(nowLeft)} left over in ${M.spendYear}` : `Dues fall ${money(-nowLeft)} short of the yearly costs`,
-      big ? `${big.name}: about ${money(big.amt)} in ${big.y}. ${atBig.a >= 0 ? `At today's pace, savings would cover it.` : `At today's pace, savings would be ${money(-atBig.a)} short.`}${usePlan ? (r => ` With the plan: ${r.c < 0 ? money(-r.c) + ' short' : 'covered'}.`)(rows0.find(q => q.hit)) : ''}` : `It takes about ${M.breakEven} paying members to cover ${M.spendYear} costs of ${money(spend)}; there are ${tot}.`);
-    const nt = note(`${sav0 ? '' : 'Savings not given, so this starts at $0. '}Yearly costs are kept at the ${M.spendYear} level of ${money(spend)}${other ? `, with ${money(other)} a year of other income` : ''}. "Today's pace" is membership if renewals and new members keep going as they did from ${P || 'last year'} to ${Y}. A guide, not a forecast.`);
-    const bw = PCW * 0.62, lw = 66, vw = 110, barW = bw - lw - vw - 10, top = y;
-    H4('Savings at the end of each year', PM, top, bw); leg([[C.pace, "Today's pace"], [C.gold, usePlan ? `With the plan (usual dues ${money(M.useBase)})` : `If half the homes (${half2}) were members`]], PM, top + 18);
-    const mx = Math.max(1, sav0, ...rows.flatMap(r => [r.a, r.b])), all = [{ y: Y, a: sav0, b: sav0, now: 1 }, ...rows], rh = Math.min(46, (nt - 18 - top - 30) / all.length);
-    all.forEach((r, i) => { const cy = top + 30 + i * rh + rh / 2;
-      T(r.y, PM, cy + 3.5, { s: 11, b: 1 }); if (r.now) T('now', PM + 32, cy + 3.5, { s: 8.5, c: C.mute }); if (r.hit) T('cost', PM + 32, cy + 3.5, { s: 8.5, b: 1, c: C.red });
-      doc.setFillColor(C.bar); doc.roundedRect(PM + lw, cy - 10, barW, 20, 4, 4, 'F');
-      const bar = (v, c, yy, h) => { doc.setFillColor(v < 0 ? C.red : c); doc.roundedRect(PM + lw, yy, Math.max(5, barW * Math.min(1, Math.abs(v) / mx)), h, 3, 3, 'F'); };
-      if (r.now) bar(r.a, C.ink, cy - 10, 20); else { bar(r.a, C.pace, cy - 9, 8); bar(r.b, C.gold, cy + 1, 8); }
-      const f = v => v < 0 ? `${money(-v)} short` : money(v);
-      T(f(r.a), PM + bw, cy - 1, { s: 10.5, b: 1, a: 'right', c: r.a < 0 ? C.red : C.ink }); if (!r.now) T(`${usePlan ? 'plan' : 'half'}: ${f(r.b)}`, PM + bw, cy + 11, { s: 8.5, c: r.b < 0 ? C.red : C.mute, a: 'right' }); });
-    if (big) { const r = rows.findIndex(q => q.hit) + 1, cy = top + 30 + r * rh; doc.setDrawColor(C.red); doc.setLineWidth(0.8); doc.setLineDashPattern([3, 2], 0); doc.line(PM + lw, cy, PM + lw + barW, cy); doc.line(PM + lw, cy + rh, PM + lw + barW, cy + rh); doc.setLineDashPattern([], 0); }
-    const ox = PM + bw + 26, ow = PCW - bw - 26;
-    const cards = [[`Yearly costs (${M.spendYear})`, money(spend)], [usePlan ? `Members needed at ${money(M.useBase)} dues` : 'Members needed to cover them', `${M.breakEven} (there are ${tot})`], ['Left over each year now', nowLeft >= 0 ? money(nowLeft) : `${money(-nowLeft)} short`], ['Savings now', sav0 ? money(sav0) : 'not given'],
-      ...(big ? [[`To have ${money(big.amt)} by ${big.y}`, moreM ? `about ${moreM} more members` : 'on track today']] : [['Each new member adds', `about ${money(M.avg)} a year`]])];
-    H4('In short', ox, top, ow); const ch = Math.min(52, (nt - 18 - top - 12 - 6 * (cards.length - 1)) / cards.length);
-    cards.forEach(([l, v], i) => { const yy = top + 12 + i * (ch + 6), last = i === cards.length - 1; doc.setFillColor(last ? C.black : C.soft); doc.roundedRect(ox, yy, ow, ch, 6, 6, 'F');
-      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.goldHi : C.ink }); });
-  }
-
   // 5c Membership trends, no money (both reports): share of homes, renewal rate, new members, letters and events, and the look ahead
   if (M.hist.length >= 2) { const TR = M.trend, hs = TR.rows.slice(-6), r0 = TR.r0, r1 = TR.r1;
-    slide('Membership trends', r0 && r1 && r0 !== r1 ? `Renewals went from ${pct(r0.rr, 1)} in ${r0.y} to ${pct(r1.rr, 1)} in ${r1.y}` : `${pct(tot, H)} of homes belong${TR.avgNew != null ? `, with about ${TR.avgNew} new members a year` : ''}`,
+    slide(pub ? 'Over the years' : 'Membership trends', r0 && r1 && r0 !== r1 ? `Renewals went from ${pct(r0.rr, 1)} in ${r0.y} to ${pct(r1.rr, 1)} in ${r1.y}` : `${pct(tot, H)} of homes belong${TR.avgNew != null ? `, with about ${TR.avgNew} new members a year` : ''}`,
       M.hist.length < 3 ? 'Only two years of lists so far, so these are first signs rather than trends. Each older list you add makes them clearer.' : `${M.hist.length} years of dues lists, ${M.hist[0].y} to ${Y}. Shares are of today's ${H} homes.`);
-    const nt = note(`${pub ? 'Every neighbor who joins moves these numbers up. ' : ''}The look ahead keeps renewals and new members going as they did from ${P || 'last year'} to ${Y}: about ${M.steady0} members (${pct(M.steady0, H)} of homes) in the long run. A guide, not a forecast.`);
+    const nt = note(!pub ? `"Where membership is heading" carries these on at today's pace. A guide, not a forecast.` : `The look ahead keeps renewals and new members going as they did from ${P || 'last year'} to ${Y}: about ${M.steady0} members (${pct(M.steady0, H)} of homes) in the long run. A guide, not a forecast.`);
     const tiles = [['Members each year', hs.map(h => ({ l: h.y, v: h.m, hi: h.y === Y }))],
       ['Share of homes that are members', hs.map(h => ({ l: h.y, v: h.share, t: pct(h.share, 1), hi: h.y === Y }))],
       ...(hs.some(h => h.rr != null) ? [['Members who renewed', hs.filter(h => h.rr != null).map(h => ({ l: h.y, v: h.rr, t: pct(h.rr, 1), hi: h.y === Y }))]] : []),
       ...(hs.some(h => h.nw != null) ? [['New members each year', hs.filter(h => h.nw != null).map(h => ({ l: h.y, v: h.nw, hi: h.y === Y }))]] : []),
       ...(TR.anyEv ? [['Letters and events each year', hs.filter(h => h.y >= (hs.find(q => q.ev) || {}).y).map(h => ({ l: h.y, v: h.ev, hi: h.y === Y }))]] : []),
-      ["Members ahead at today's pace", [{ l: Y, v: tot, hi: 1 }, ...M.base0.slice(0, 5).map(b => ({ l: b.y, v: b.m }))]]];
+      ...(pub ? [["Members ahead at today's pace", [{ l: Y, v: tot, hi: 1 }, ...M.base0.slice(0, 5).map(b => ({ l: b.y, v: b.m }))]]] : [])];
     const cw3 = (PCW - 32) / 3, rowsN = Math.ceil(tiles.length / 3), th = (nt - 14 - y - 14 * (rowsN - 1)) / rowsN;
     tiles.forEach(([t, items], i) => { const x = PM + (i % 3) * (cw3 + 16), yy = y + Math.floor(i / 3) * (th + 14); tile(x, yy, cw3, th);
       T(t, x + 14, yy + 20, { s: 10, b: 1, w: cw3 - 28 }); colChart(x + 14, yy + 28, cw3 - 28, th - 34, items); }); }
@@ -745,9 +850,9 @@ function deck(doc, M, maps, opt = {}) {
     if (L.ones.length && ry + 20 + Math.min(4, L.ones.length) * 20 < nt - 10) { H4(`One-off costs in ${L.y}`, rx, ry + 8, half); brows(rx, ry + 20, half, L.ones.slice(0, 4).map(o2 => ({ l: o2.l, v: o2.v, t: money(o2.v), c: C.red })), { lw: half * 0.5, vw: 56, gap: 20, fs: 8.5 }); }
 
     const last = F.ahead[F.ahead.length - 1];
-    slide('The next years', F.firstShort ? `If ${rateTxt(F)}, dues stop covering them in ${F.firstShort.y}` : `If ${rateTxt(F)}, dues keep covering them through ${last.y}`,
+    slide('The next years', F.firstShort ? (g && !g.ok ? `Dues already fall short of regular costs, and if ${rateTxt(F)} the gap grows` : `If ${rateTxt(F)}, dues stop covering them in ${F.firstShort.y}`) : `If ${rateTxt(F)}, dues keep covering them through ${last.y}`,
       `Regular costs would be about ${money(last.cost)} by ${last.y}. At today's pace, dues would bring ${money(last.dues)} that year: ${last.left >= 0 ? money(last.left) + ' left over' : money(-last.left) + ' short'}.`);
-    const nt2 = note(`One-off costs and money put into savings are left out, because they do not come every year: keep savings for surprises${L.one ? ` (${L.y} had ${money(L.one)} of them)` : ''}. Dues use ${money(F.avgR)} a member, the ${L.y} average${F.other ? `, counting ${money(F.other)} a year of other income` : ''}. ${finHonest(F)} A guide, not a forecast.`);
+    const nt2 = note(`One-off costs and money put into savings are left out, because they do not come every year: keep savings for surprises${L.one ? ` (${L.y} had ${money(L.one)} of them)` : ''}. Dues use ${money(F.avgR)} a member, what members paid on average in ${Y}${F.other ? `, counting ${money(F.other)} a year of other income` : ''}. ${finHonest(F)} A guide, not a forecast.`);
     const top2 = y, bw2 = PCW * 0.5, rws = [{ y: L.y, cost: L.reg, dues: L.dues, left: L.inc - L.exp + L.one, now: 1 }, ...F.ahead], mx2 = Math.max(1, ...rws.flatMap(r => [r.cost, r.dues])), rh = Math.min(48, (nt2 - 16 - top2 - 26) / rws.length), lw2 = 52, vw2 = 96, bb = bw2 - lw2 - vw2 - 8;
     H4('Regular costs and dues each year', PM, top2, bw2); leg([[C.ink, 'Regular costs'], [C.gold, "Dues at today's pace"]], PM, top2 + 16);
     rws.forEach((r, i) => { const cy = top2 + 28 + i * rh + rh / 2; T(r.y, PM, cy + 3.5, { s: 10.5, b: 1 }); if (r.now) T('now', PM + 30, cy + 3.5, { s: 8, c: C.mute });
@@ -755,6 +860,33 @@ function deck(doc, M, maps, opt = {}) {
       T(money(r.cost), PM + bw2, cy - 2, { s: 9.5, b: 1, a: 'right' }); T(r.left < 0 ? `${money(-r.left)} short` : `${money(r.left)} left`, PM + bw2, cy + 9, { s: 8.5, c: r.left < 0 ? C.red : C.mute, a: 'right' }); });
     const tx = PM + bw2 + 28, tw2 = PCW - bw2 - 28; H4('What it takes each year', tx, top2, tw2);
     table(['YEAR', 'MEMBERS AT PACE', 'MEMBERS NEEDED', 'DUES A MEMBER NEEDED'], F.ahead.map(a => [a.y, a.m, a.need, money(a.per)]), { x: tx, w: tw2, y: top2 + 6, fs: 9.5 }); }
+
+  // 5b Can dues keep up? Savings year by year at today's pace and if half the homes joined, with the planned repairs
+  // (savings now and planned repairs: typed in on the Breakdown tab, or Settings: Savings, Big cost)
+  if (M.budget.length && !pub) {
+    const { sav0, big, bigs, rows: rows0, nowLeft, atBig, moreM, half2, spend, other } = M.save, usePlan = !pub && M.planDiffers;
+    const rows = usePlan ? rows0.map(r => ({ ...r, b: r.c })) : rows0;
+    slide('Can dues keep up?', big ? bigHead(M.save) : `Savings over the next ${rows.length} years`,
+      `Each year adds what dues and other income leave after the ${M.spendWhat}${M.fin && M.fin.rate ? ', as they grow' : ''}.${big ? ` ${bigs.length > 1 ? 'Planned repairs' : 'Planned repair'}: ${bigList(M.save)}.${atBig.a < 0 && moreM ? ` About ${moreM} more members would close that gap in time.` : ''}` : ''}${usePlan && big ? ` With the plan: ${atBig.c < 0 ? money(-atBig.c) + ' short' : 'covered'}.` : ''}`);
+    const nt = note(`${sav0 ? '' : 'Savings not given, so this starts at $0. '}${big ? 'Planned repairs are not counted as spending. ' : ''}${M.fin ? 'Regular yearly costs' : 'Yearly costs'} start at the ${M.spendYear} level of ${money(spend)}${M.fin && M.fin.rate ? ` and grow ${Math.round(M.fin.rate * 1000) / 10}% a year` : ''}${M.fin ? ' (one-off costs and savings left out)' : ''}${other ? `, with ${money(other)} a year of other income` : ''}. "Today's pace" is membership if renewals and new members keep going as they did from ${P || 'last year'} to ${Y}. A guide, not a forecast.`);
+    const bw = PCW * 0.62, lw = 66, vw = 110, barW = bw - lw - vw - 10, top = y;
+    H4('Savings at the end of each year', PM, top, bw); leg([[C.pace, "Today's pace"], [C.gold, usePlan ? `With the plan (usual dues ${money(M.useBase)})` : `If half the homes (${half2}) were members`]], PM, top + 18);
+    const mx = Math.max(1, sav0, ...rows.flatMap(r => [r.a, r.b])), all = [{ y: Y, a: sav0, b: sav0, now: 1 }, ...rows], rh = Math.min(46, (nt - 18 - top - 30) / all.length);
+    all.forEach((r, i) => { const cy = top + 30 + i * rh + rh / 2;
+      T(r.y, PM, cy + 3.5, { s: 11, b: 1 }); if (r.now) T('now', PM + 32, cy + 3.5, { s: 8.5, c: C.mute }); if (r.hit) T('cost', PM + 32, cy + 3.5, { s: 8.5, b: 1, c: C.red });
+      doc.setFillColor(C.bar); doc.roundedRect(PM + lw, cy - 10, barW, 20, 4, 4, 'F');
+      const bar = (v, c, yy, h) => { doc.setFillColor(v < 0 ? C.red : c); doc.roundedRect(PM + lw, yy, Math.max(5, barW * Math.min(1, Math.abs(v) / mx)), h, 3, 3, 'F'); };
+      if (r.now) bar(r.a, C.ink, cy - 10, 20); else { bar(r.a, C.pace, cy - 9, 8); bar(r.b, C.gold, cy + 1, 8); }
+      const f = v => v < 0 ? `${money(-v)} short` : money(v);
+      T(f(r.a), PM + bw, cy - 1, { s: 10.5, b: 1, a: 'right', c: r.a < 0 ? C.red : C.ink }); if (!r.now) T(`${usePlan ? 'plan' : 'half'}: ${f(r.b)}`, PM + bw, cy + 11, { s: 8.5, c: r.b < 0 ? C.red : C.mute, a: 'right' }); });
+    if (big) rows.forEach((q, i) => { if (!q.hit) return; const cy = top + 30 + (i + 1) * rh; doc.setDrawColor(C.red); doc.setLineWidth(0.8); doc.setLineDashPattern([3, 2], 0); doc.line(PM + lw, cy, PM + lw + barW, cy); doc.line(PM + lw, cy + rh, PM + lw + barW, cy + rh); doc.setLineDashPattern([], 0); });
+    const ox = PM + bw + 26, ow = PCW - bw - 26;
+    const cards = [[`Yearly costs (${M.spendYear})`, money(spend)], ['Members needed to cover them', `${M.breakEven} (there are ${tot})`], ['Left over each year now', nowLeft >= 0 ? money(nowLeft) : `${money(-nowLeft)} short`], ['Savings now', sav0 ? money(sav0) : 'not given'],
+      ...(big ? [[bigs.length > 1 ? `To pay for ${bigs.length} repairs (${money(bigs.reduce((s, x) => s + x.amt, 0))}) by ${bigs[bigs.length - 1].y}` : `To have ${money(bigs[0].amt)} by ${bigs[0].y}`, moreM ? `about ${moreM} more members` : 'on track today']] : [['Each new member adds', `about ${money(M.avg)} a year`]])];
+    H4('In short', ox, top, ow); const ch = Math.min(52, (nt - 18 - top - 12 - 6 * (cards.length - 1)) / cards.length);
+    cards.forEach(([l, v], i) => { const yy = top + 12 + i * (ch + 6), last = i === cards.length - 1; doc.setFillColor(last ? C.black : C.soft); doc.roundedRect(ox, yy, ow, ch, 6, 6, 'F');
+      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.goldHi : C.ink }); });
+  }
 
   // 6 Where growth can come from (board only)
   if (!pub) { slide('Where growth can come from', `${M.lapsed.length} lapsed members and ${M.never.length} households that have never paid`, 'Lapsed members, who paid last year but not this year, are the easiest to win back.');
@@ -768,9 +900,11 @@ function deck(doc, M, maps, opt = {}) {
 
   // 7 Growth plan: one card per move, spread over the slide (board only)
   const nPlanMax = Math.max(1, ...M.plan.map(p => p.m));
-  if (!pub) { slide('Growth plan', M.plan.length ? `${M.plan[0].t}: the biggest single move` : 'The moves likely to add the most members', 'Biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.');
-  { const items = [...M.plan.map((p, i) => ({ n: String(i + 1), t: p.t, body: `${cap(p.who)}. ${p.how}`, foot: `${p.if}. Mailings group: ${p.grp}.`, big: `+${p.m}`, s1: 'members', s2: `+${money(p.d)} a year`, frac: p.m / nPlanMax })),
-      { n: '$', t: 'Raise the usual dues', body: `Raising the usual payment by ${money(M.duesUp.add)} adds about ${money(M.duesUp.d)} a year if every member stays. Some may not, so test it with "Play with the numbers" first.`, big: `+${money(M.duesUp.d)}`, s1: 'a year', s2: 'if every member stays' }];
+  if (!pub) { const gap = g && g.gap, gs = sh => sh != null ? `closes ${pct(sh, 1)} of the gap` : '';
+  slide('Growth plan', M.plan.length ? `${M.plan[0].t}: the biggest single move` : 'The moves likely to add the most members',
+    `${gap ? `Dues are ${money(g.gap)} a year short of the ${M.spendWhat}, about ${g.more} members${g.all ? ' (more than the homes left, so dues have to rise too)' : ''}; each move shows how much of that gap it closes. ` : g ? `Dues already cover the ${M.spendWhat}; these moves build a cushion. ` : ''}Biggest first. Each "if" is an example to aim for, not a promise. The Mailings tab already has the group for each.`);
+  { const items = [...M.plan.map((p, i) => ({ n: String(i + 1), t: p.t, body: `${cap(p.who)}. ${p.how}`, foot: `${p.if}. Mailings group: ${p.grp}.`, big: `+${p.m}`, s1: gap ? `members · ${gs(p.share)}` : 'members', s2: `+${money(p.d)} a year`, frac: p.share != null ? p.share : p.m / nPlanMax })),
+      { n: '$', t: 'Raise the usual dues', body: `Raising the usual payment by ${money(M.duesUp.add)} adds about ${money(M.duesUp.d)} a year if every member stays. Some may not, so test it with "Play with the numbers" first.`, big: `+${money(M.duesUp.d)}`, s1: gap ? `a year · ${gs(M.duesUp.share)}` : 'a year', s2: 'if every member stays' }];
     const gw2 = 150, tw = PCW - 56 - gw2 - 20, avail = BOT - y; let fs = 10.5, hs, sum;
     for (; fs >= 8.5; fs -= 0.5) { hs = items.map(it => 32 + wrap(it.body, tw, fs).length * fs * 1.25 + (it.foot ? wrap(it.foot, tw, fs - 1).length * (fs - 1) * 1.25 + 2 : 0) + 12); sum = hs.reduce((a, b) => a + b, 0); if (sum + (items.length - 1) * 8 <= avail) break; }
     const g = 8, extra = Math.max(0, Math.min(18, (avail - sum - g * (items.length - 1)) / items.length));
@@ -784,29 +918,32 @@ function deck(doc, M, maps, opt = {}) {
 
   // 8 Outlook
   const planOn = M.planDiffers && !pub;
+  if (!pub || M.hist.length < 2) {
   slide('Where membership is heading', planOn ? `With the plan, about ${lastP.m} members by ${lastP.y} (today's pace: ${last0.m})` : `At today's pace, membership levels off near ${M.steady0} households`,
     planOn ? `Grey is today's pace; gold is the plan set on the right. A full bar is all ${H} homes.` : pub ? `If renewals and new members keep going as they did from ${P || 'last year'} to ${Y}. A full bar is all ${H} homes.` : `Today's pace, with the settings on the right. A full bar is all ${H} homes.`);
-  { const nt = note(pub ? `Every neighbor who joins moves these numbers up. This is a guide based on one year's change, not a forecast.`
-      : `${M.budget.length ? `Budget: ${M.spendYear} spending of ${money(M.spend)} needs about ${M.breakEven} paying members at ${money(M.avgPlan)} average dues. ` : ''}Each extra renewal adds about ${money(M.avg)} a year. Starts from the change between ${P || 'last year'} and ${Y}, so treat this as a guide, not a forecast.`);
+  { const gOn0 = g && !pub, nt = note(pub ? `This is a guide based on one year's change, not a forecast.`
+      : `Each extra renewal adds about ${money(M.avg)} a year.${gOn0 ? ` "Short" and "covers costs" compare each year's dues with the ${M.spendWhat}${M.fin && M.fin.rate ? `, growing ${Math.round(M.fin.rate * 1000) / 10}% a year` : ''}.` : ''} Starts from the change between ${P || 'last year'} and ${Y}, so treat this as a guide, not a forecast.`);
     const bw = pub ? PCW : PCW * 0.62, lw = 66, vw = 120, barW = bw - lw - vw - 10, top = y;
-    if (planOn) { leg([[C.pace, "Today's pace"], [C.gold, 'With the plan']], PM + lw, top); }
-    const rows = [{ y: Y, m: tot, d: S.dY.Total, now: 1 }, ...(pub ? M.base0.map(b => ({ ...b, b })) : M.proj.map((p, i) => ({ ...p, b: M.base0[i] })))], rh = Math.min(58, (nt - 18 - top - 14) / rows.length);
+    const gOn = g && !pub; // board: each year's dues against the regular costs, with a mark for the members needed
+    if (planOn || gOn) { leg([...(planOn ? [[C.pace, "Today's pace"], [C.gold, 'With the plan']] : []), ...(gOn ? [[C.ink, 'Members needed to cover costs']] : [])], PM + lw, top); }
+    const rows = [{ y: Y, m: tot, d: S.dY.Total, now: 1, $: gOn && { need: g.need, left: g.left } }, ...(pub ? M.base0.map(b => ({ ...b, b })) : M.proj.map((p, i) => ({ ...p, b: M.base0[i], $: gOn && M.projMoney[i] })))], rh = Math.min(58, (nt - 18 - top - 14) / rows.length);
     rows.forEach((p, i) => { const ry = top + 14 + i * rh, cy = ry + rh / 2;
       T(p.y, PM, cy + 3.5, { s: 11, b: 1 }); if (p.now) T('now', PM + 32, cy + 3.5, { s: 8.5, c: C.mute });
       doc.setFillColor(C.bar); doc.roundedRect(PM + lw, cy - 11, barW, 22, 4, 4, 'F');
       if (p.now) { doc.setFillColor(C.ink); doc.roundedRect(PM + lw, cy - 11, Math.max(6, barW * p.m / H), 22, 4, 4, 'F'); }
       else if (planOn) { doc.setFillColor(C.pace); doc.roundedRect(PM + lw, cy - 9, Math.max(6, barW * p.b.m / H), 8, 3, 3, 'F'); doc.setFillColor(C.gold); doc.roundedRect(PM + lw, cy + 1, Math.max(6, barW * p.m / H), 8, 3, 3, 'F'); }
       else { doc.setFillColor(C.pace); doc.roundedRect(PM + lw, cy - 11, Math.max(6, barW * p.m / H), 22, 4, 4, 'F'); }
-      T(`${p.m} members`, PM + bw, cy - 1, { s: 11, b: 1, a: 'right' }); if (!pub) T(`${money(p.d)} dues${!p.now && planOn ? ` · pace ${p.b.m}` : ''}`, PM + bw, cy + 11, { s: 8.5, c: C.mute, a: 'right' }); });
+      if (p.$) { const nx = PM + lw + barW * Math.min(1, p.$.need / H); doc.setFillColor('#ffffff'); doc.rect(nx - 2.4, cy - 14, 4.8, 28, 'F'); doc.setFillColor(C.ink); doc.rect(nx - 1.2, cy - 14, 2.4, 28, 'F'); }
+      T(`${p.m} members`, PM + bw, cy - 1, { s: 11, b: 1, a: 'right' }); if (!pub) T(`${money(p.d)} dues${p.$ ? (p.$.left < 0 ? ` · ${money(-p.$.left)} short` : ' · covers costs') : ''}${!p.now && planOn ? ` · pace ${p.b.m}` : ''}`, PM + bw, cy + 11, { s: 8.5, c: p.$ && p.$.left < 0 ? C.red : C.mute, a: 'right' }); });
     if (!pub) { const ox = PM + bw + 26, ow = PCW - bw - 26;
-    const cards = [[KNOBS.r, pct(M.useR * 100, 100)], [KNOBS.n, M.useN], [KNOBS.wb, pct(M.useWb * 100, 100)], [KNOBS.nj, `${pct(M.useNj * 100, 100)} of ${M.useT}`], [KNOBS.base, money(M.useBase)], ['Membership levels off near', `${M.steady} (${pct(M.steady, H)} of homes)`]];
+    const cards = [[KNOBS.r, pct(M.useR * 100, 100)], [KNOBS.n, M.useN], [KNOBS.wb, pct(M.useWb * 100, 100)], [KNOBS.nj, `${pct(M.useNj * 100, 100)} of ${M.useT}`], [KNOBS.base, money(M.useBase)], ...(gOn ? [['Members needed to cover costs', `${g.need} now (there are ${tot})`]] : []), ['Membership levels off near', `${M.steady} (${pct(M.steady, H)} of homes)`]];
     H4(M.planDiffers ? 'The plan' : "Today's pace", ox, top, ow);
     const ch = Math.min(52, (nt - 18 - top - 12 - 6 * (cards.length - 1)) / cards.length);
     cards.forEach(([l, v], i) => { const yy = top + 12 + i * (ch + 6), last = i === cards.length - 1; doc.setFillColor(last ? C.black : C.soft); doc.roundedRect(ox, yy, ow, ch, 6, 6, 'F');
-      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.goldHi : C.ink }); }); } }
+      T(l, ox + 12, yy + ch / 2 - 3, { s: 8.5, c: last ? '#cbd5dc' : C.mute, w: ow - 24 }); T(v, ox + 12, yy + ch / 2 + 12, { s: 13, b: 1, c: last ? C.goldHi : C.ink }); }); } } }
 
   // 9 Dues (board only: the public report has no money in it)
-  if (!pub) { slide('Dues', `${M.extraN} members paid more than ${money(M.base)}, adding ${money(M.extra)}`, `${money(M.base)} is the usual payment. Extra giving is ${pct(M.extra, S.dY.Total)} of all dues.`);
+  if (!pub) { slide('Dues', `${M.extraN} members paid more than ${money(M.base)}, adding ${money(M.extra)}`, `${money(M.base)} is the usual payment. Extra giving is ${pct(M.extra, S.dY.Total)} of all dues.${!g ? '' : g.ok ? ` At ${money(M.base)}, today's ${tot} members cover the ${M.spendWhat}.` : g.all ? ` More members alone cannot close the ${money(g.gap)} gap (it takes ${g.need}, more than all ${H} homes)${g.duesNeed ? `; usual dues of ${money(g.duesNeed)} would, with today's ${tot} members` : ''}.` : ` Two ways to close the ${money(g.gap)} gap: ${g.duesNeed ? `usual dues of ${money(g.duesNeed)} with today's ${tot} members, or ` : ''}${g.more} more members at ${money(M.base)}.`}`);
   { const nt = note(pub ? `Thank you to every member, and especially the ${M.extraN} who gave more than the usual ${money(M.base)}.` : 'The "higher payment" table assumes everyone renews at the new amount, which may not hold.'), top = y;
     // public: amounts only a few members paid are grouped, so no one's payment stands out
     const amts = pub ? (() => { const big = M.amounts.filter(a => a.c >= 5), rest = M.amounts.filter(a => a.c < 5), more = rest.filter(a => a.v > M.base).reduce((t, a) => t + a.c, 0), less = rest.filter(a => a.v < M.base).reduce((t, a) => t + a.c, 0);
@@ -832,17 +969,18 @@ function deck(doc, M, maps, opt = {}) {
   const smallRow = small.length ? { name: `${small.length} small streets together`, area: '', hh: small.reduce((t, s) => t + s.hh, 0), mY: small.reduce((t, s) => t + s.mY, 0), mP: small.reduce((t, s) => t + (s.mP || 0), 0) } : null;
   const stRows = pub ? [...bigSt, ...(smallRow && smallRow.hh >= 5 ? [smallRow] : [])] : S.streets;
   slide('By street', pub ? `Streets with 5 or more homes${smallRow ? '; smaller streets are added together' : ''}` : `All ${S.streets.length} streets${ONE() ? '' : ', City and Township shown separately'}`,
-    pub ? 'How many households on each street are members. Is your street near the top? Every neighbor who joins moves it up.' : '');
+    pub ? 'How many households on each street are members. Is your street near the top?' : '');
   { const many = stRows.length > 26; table(noA(['STREET', 'AREA', 'HOUSEHOLDS', `${Y} MEMBERS`, 'JOINED', ...(P ? [`${P} MEMBERS`, 'CHANGE'] : [])]), stRows.map(s => noA([s.name, s.area, s.hh, s.mY, pct(s.mY, s.hh), ...(P ? [s.mP, sgn(s.mY - s.mP) || '0'] : [])])), { left: ONE() ? [0] : [0, 1], fs: many ? 7.5 : 8.5, pad: many ? 2.5 : 3.5, y: y - 8 }); }
 
   // 11b Help your neighbors join (public only)
   if (pub) {
     const place = (window.PLACE || {}).name || 'the HOA', I = opt.info || {};
+    const regular = M.fin && M.fin.L ? Object.values(M.fin.L.items).filter(it => it.k !== ONE_K && it.k !== SAVE_K).sort((a, b) => b.v - a.v).map(it => it.l.replace(/\s*\(.*?\)/g, '')) : (M.topCosts || []).map(([l]) => l);
     slide('Help your neighbors join', `${H - tot} households are not members yet`, `Most neighbors join because another neighbor asked. Here is how you can help ${place} grow.`);
     // The HOA's own details come from the Settings tab of its Sheet (Website, How to join, Dues pay for, Events, Contact)
     const ideas = [
       ['Be a member yourself', I['How to join'] || `Dues are usually ${money(M.base)} a year. Ask any board member how to join.`],
-      ['What your dues do', I['Dues pay for'] || `Your dues pay for the neighborhood we all share${(M.topCosts || []).length ? `, like ${M.topCosts.slice(0, 3).map(([l]) => l.toLowerCase()).join(', ')}` : ''}.`],
+      ['What your dues do', I['Dues pay for'] || `Your dues pay for the neighborhood we all share${regular.length ? `, like ${regular.slice(0, 3).map(l => l.toLowerCase()).join(', ')}` : ''}.`],
       ['Ask your next-door neighbors', 'A friendly word from someone they know works better than any letter. Tell them why you belong and what the dues do.'],
       ['Welcome new neighbors', 'When someone new moves in, say hello and tell them about the HOA. A warm welcome is the best time to invite them to join.'],
       [I['Events'] ? 'Come, and bring a neighbor' : 'Bring a neighbor to an event', I['Events'] || 'Events are the easiest way to meet the people who run the HOA and to see what dues pay for.'],
@@ -853,16 +991,16 @@ function deck(doc, M, maps, opt = {}) {
     const half50 = Math.ceil(H / 2) - tot, bandH = qr ? (gnote ? 128 : 112) : web ? 84 : 70, cw3 = (PCW - 32) / 3, th = Math.min(150, (BOT - y - 16 - bandH - 20) / 2);
     { const by = BOT - bandH, qs = 88, tw = PCW - 40 - (qr ? qs + 150 : 0); doc.setFillColor(C.black); doc.roundedRect(PM, by, PCW, bandH, 10, 10, 'F'); doc.setFillColor(C.gold); doc.rect(PM + 20, by, 36, 3, 'F');
       const ty = by + (qr ? 40 : 32);
-      { const hl = half50 > 0 ? `${half50} more members would make it half the neighborhood.` : `More than half the neighborhood belongs. Let's keep growing.`; let hs = 17; doc.setFont('helvetica', 'bold'); doc.setFontSize(hs); while (hs > 12 && doc.getTextWidth(hl) > tw) { hs -= 0.5; doc.setFontSize(hs); }
+      { const hl = gP && !g.ok ? `${g.more} more members would cover the neighborhood's yearly upkeep.` : half50 > 0 ? `${half50} more members would make it half the neighborhood.` : `More than half the neighborhood belongs. Let's keep growing.`; let hs = 17; doc.setFont('helvetica', 'bold'); doc.setFontSize(hs); while (hs > 12 && doc.getTextWidth(hl) > tw) { hs -= 0.5; doc.setFontSize(hs); }
         T(hl, PM + 20, ty, { s: hs, b: 1, c: '#ffffff', w: tw }); }
-      T(`${tot} of ${H} households are members in ${Y}. Every neighbor who joins counts.`, PM + 20, ty + 20, { s: 11, c: '#cbd5dc', w: tw });
+      fitT(gP && g.ok ? `${tot} of ${H} households belong: more than the ${g.need} it takes for the yearly upkeep.` : `${tot} of ${H} households are members in ${Y}. Every neighbor who joins counts.`, PM + 20, ty + 20, tw, 11, '#cbd5dc');
       if (web) { T('More at', PM + 20, ty + 40, { s: 11, c: '#cbd5dc' }); const lx = PM + 20 + doc.getTextWidth('More at '); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor('#ffffff');
         const shown = web.replace(/^https?:\/\//i, '').replace(/\/$/, ''); doc.textWithLink(shown, lx, ty + 40, { url: url(web) }); doc.setDrawColor(C.goldHi); doc.setLineWidth(1); doc.line(lx, ty + 42, lx + doc.getTextWidth(shown), ty + 42); }
       if (qr) { const qx = PW - PM - 12 - qs, qy = by + (gnote ? 10 : (bandH - qs) / 2), n2 = qr.getModuleCount(), q = 4, cell = (qs - 2 * q) / n2;
         doc.setFillColor('#ffffff'); doc.roundedRect(qx, qy, qs, qs, 4, 4, 'F'); doc.setFillColor('#000000');
         for (let r = 0; r < n2; r++) for (let c = 0; c < n2; c++) if (qr.isDark(r, c)) doc.rect(qx + q + c * cell, qy + q + r * cell, cell + 0.15, cell + 0.15, 'F');
         doc.link(qx, qy, qs, qs, { url: url(give) });
-        T('Scan to join', qx - 14, qy + 34, { s: 13, b: 1, c: '#ffffff', a: 'right' }); T('or donate', qx - 14, qy + 51, { s: 13, b: 1, c: '#ffffff', a: 'right' }); T('with your phone camera', qx - 14, qy + 67, { s: 9, c: '#cbd5dc', a: 'right' });
+        T('Donate here', qx - 14, qy + qs / 2 + 5, { s: 14, b: 1, c: '#ffffff', a: 'right' });
         if (gnote) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); const gw = Math.min(260, doc.getTextWidth(gnote)); fitT(gnote, qx + qs - gw, qy + qs + 14, 260, 9.5, C.goldHi); } } }
     ideas.forEach(([t, body], i) => { const x = PM + (i % 3) * (cw3 + 16), yy = y + Math.floor(i / 3) * (th + 16); tile(x, yy, cw3, th);
       doc.setFillColor(C.gold); doc.circle(x + 26, yy + 28, 13, 'F'); T(i + 1, x + 26, yy + 32.5, { s: 12, b: 1, c: C.onGold, a: 'center' });

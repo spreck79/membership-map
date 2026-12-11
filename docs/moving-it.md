@@ -36,10 +36,24 @@ The **Settings** tab tells the page where things are:
 | Donate note | optional: one short line printed under the QR code, for example "Please consider $10 a month." Leave it out and nothing extra is printed |
 | Example house | optional: the property address used as the example on the Mailings tab (fill-in examples and the letter preview), like `6545 KINGS POINT RD`. Leave it out and the map file's example is used. |
 | Starter letter added | filled in by the page: the date it put "Starter letter.docx" in the Mailings folder. It does this once, the first time an editor opens the Mailings tab, so a deleted starter letter doesn't come back. Delete this row to get a fresh starter letter. |
-| Savings, Big cost | optional: money in the bank now (e.g. $15,000), and one big upcoming cost as name, amount, year (e.g. Genesee Road entrance roof, $25,000, 2030). The Breakdown page and both PDFs use them to show whether savings can cover it |
+| Savings, Big cost | optional: money in the bank now (e.g. $15,000), and one big upcoming cost as name, amount, year (e.g. Genesee Road entrance roof, $25,000, 2030). The Breakdown page and the board PDF use them to show whether savings can cover it (the public PDF never shows money). Easier: type them in on the Breakdown tab (see below); a typed "Savings in the bank now" replaces the Savings row, and typed planned repairs are added to the Big cost |
 | Homes sold a year | optional: how many homes usually sell in a year. Without it, the "Homes sold a year" slider starts from the homes marked with a New Owner Year on the list |
 
 The page fills these in itself. Change them only when a step below says to.
+
+**Typing in the money (Breakdown tab).** Under "Add more information", the "Type in the money" card lets an editor add one line at a time: a kind, a year, what it was and the amount. A year's total is fine ("Money out, regular, 2026, Total spending, $11,000"). Each line becomes a row of the Sheet's **HOA record** tab, with "Typed in" and the time in its Notes column, so it is kept, synced and listed in History like an uploaded row. The Type column it writes:
+
+| Kind on the form | Type in the HOA record | How the money sections use it |
+| --- | --- | --- |
+| Starting balance | Starting balance | money in the bank at the start of that year; savings now adds each year's dues in and money out since. The newest one counts |
+| Money out, regular | Regular | a regular yearly cost: counts toward the members-needed goal |
+| Money out, one-time repair | One-off | a one-off cost: left out of the goal |
+| Planned repair (future) | Planned repair | not spending: the Savings section plans for it in its year (several are fine) |
+| Other money in | Income | money that is not dues (interest, a fundraiser) |
+
+Dues are never typed in: they come from the house list (what each household paid that year). Dues rows in an uploaded record are left out so nothing counts twice.
+
+An uploaded HOA record can use the same Type words. Typed lines show under the card, newest first, each with a trash button (editors only; viewers see the list without it). Uploading a record adds to what is there and never removes typed lines; "Remove" takes away the whole record, typed lines too, and History can bring it back.
 
 ## 1. Hand over the data (Drive folder)
 
